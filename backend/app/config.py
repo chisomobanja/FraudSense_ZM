@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
 
-    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:80"
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:80,https://*.azurestaticapps.net"
 
     ML_MODELS_PATH: str = "/app/ml_models"
 
