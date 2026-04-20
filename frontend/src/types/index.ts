@@ -1,0 +1,184 @@
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type TransactionStatus = "pending" | "approved" | "declined" | "flagged" | "under_review";
+export type AlertStatus = "open" | "investigating" | "resolved_fraud" | "resolved_false_positive" | "escalated";
+export type AlertType =
+  | "high_risk_transaction"
+  | "velocity_breach"
+  | "anomaly_detected"
+  | "account_takeover"
+  | "fraud_ring"
+  | "unusual_location"
+  | "device_mismatch"
+  | "large_transaction";
+export type CaseStatus = "open" | "investigating" | "pending_evidence" | "escalated" | "closed_fraud" | "closed_cleared";
+export type CasePriority = "critical" | "high" | "medium" | "low";
+export type UserRole = "super_admin" | "admin" | "analyst" | "viewer" | "client";
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  is_active: boolean;
+  tenant_id?: string;
+  last_login?: string;
+  created_at: string;
+}
+
+export interface AuthState {
+  user: User | null;
+  token: string | null;
+  isLoading: boolean;
+}
+
+export interface Transaction {
+  id: string;
+  external_id?: string;
+  amount: number;
+  currency: string;
+  sender_account: string;
+  receiver_account: string;
+  sender_name?: string;
+  receiver_name?: string;
+  merchant_category?: string;
+  payment_method: string;
+  provider?: string;
+  ip_address?: string;
+  location_country?: string;
+  location_city?: string;
+  is_vpn: boolean;
+  is_proxy: boolean;
+  fraud_score?: number;
+  anomaly_score?: number;
+  velocity_score?: number;
+  risk_level?: RiskLevel;
+  fraud_reasons?: string[];
+  status: TransactionStatus;
+  is_fraud_confirmed?: boolean;
+  processing_time_ms?: number;
+  created_at: string;
+}
+
+export interface Alert {
+  id: string;
+  transaction_id?: string;
+  case_id?: string;
+  alert_type: AlertType;
+  status: AlertStatus;
+  fraud_score: number;
+  priority: number;
+  title: string;
+  description?: string;
+  metadata?: Record<string, unknown>;
+  resolved_by?: string;
+  resolution_note?: string;
+  resolved_at?: string;
+  created_at: string;
+}
+
+export interface CaseNote {
+  id: string;
+  author_name: string;
+  content: string;
+  created_at: string;
+}
+
+export interface Case {
+  id: string;
+  case_number: string;
+  title: string;
+  description?: string;
+  status: CaseStatus;
+  priority: CasePriority;
+  subject_account?: string;
+  suspect_accounts?: string[];
+  tags?: string[];
+  assignee_id?: string;
+  total_amount_at_risk?: number;
+  transaction_count: number;
+  notes: CaseNote[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DashboardOverview {
+  total_transactions: number;
+  transactions_24h: number;
+  fraud_detected_24h: number;
+  fraud_rate_24h: number;
+  open_alerts: number;
+  open_cases: number;
+  volume_24h_zmw: number;
+  avg_fraud_score_24h: number;
+}
+
+export interface FraudTrendPoint {
+  date: string;
+  total: number;
+  fraud_count: number;
+  avg_score: number;
+  fraud_rate: number;
+}
+
+export interface LiveTransaction {
+  event: string;
+  data: {
+    id: string;
+    amount: number;
+    currency: string;
+    fraud_score: number;
+    risk_level: RiskLevel;
+    sender_account: string;
+    alert_id?: string;
+  };
+}
+
+export type ReportStatus = "pending" | "verified" | "rejected";
+export type ApiKeyTier = "free" | "starter" | "business" | "enterprise";
+
+export interface ScamReport {
+  id: string;
+  phone_number: string;
+  category: string;
+  description: string;
+  reporter_email?: string;
+  evidence_urls?: string[] | null;
+  evidence_description?: string | null;
+  status: ReportStatus;
+  review_notes?: string | null;
+  reviewed_by_user_id?: string | null;
+  reviewed_at?: string | null;
+  upvotes: number;
+  created_at: string;
+}
+
+export interface CommunityStats {
+  total_reports: number;
+  verified_reports: number;
+  pending_reports: number;
+  unique_numbers_reported: number;
+  unique_numbers_verified: number;
+}
+
+export interface CommunityModerationStats {
+  total_reports: number;
+  pending_reports: number;
+  verified_reports: number;
+  rejected_reports: number;
+  active_keys: number;
+  total_lookups: number;
+}
+
+export interface BusinessApiKey {
+  id: string;
+  name: string;
+  email: string;
+  key_prefix: string;
+  tier: ApiKeyTier;
+  daily_limit: number;
+  usage_today: number;
+  total_lookups: number;
+  is_active: boolean;
+  created_at: string;
+  last_used_at?: string | null;
+}

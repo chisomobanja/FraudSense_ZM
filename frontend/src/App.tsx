@@ -1,0 +1,62 @@
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { Layout } from "./components/Layout/Layout";
+import { Login } from "./pages/Login";
+import { Dashboard } from "./pages/Dashboard";
+import { Transactions } from "./pages/Transactions";
+import { Alerts } from "./pages/Alerts";
+import { Cases } from "./pages/Cases";
+import { Models } from "./pages/Models";
+import { Entities } from "./pages/Entities";
+import { Users } from "./pages/Users";
+import { Research } from "./pages/Research";
+import { Community } from "./pages/Community";
+import { CommunityOps } from "./pages/CommunityOps";
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/community" replace />;
+  return <>{children}</>;
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "super_admin" || user?.role === "admin";
+
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/community" element={<Community />} />
+      <Route
+        path="/"
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="alerts" element={<Alerts />} />
+        <Route path="cases" element={<Cases />} />
+        <Route path="entities" element={<Entities />} />
+        <Route path="community-ops" element={<CommunityOps />} />
+        {isAdmin && <Route path="models" element={<Models />} />}
+        {isAdmin && <Route path="users" element={<Users />} />}
+        <Route path="research" element={<Research />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
