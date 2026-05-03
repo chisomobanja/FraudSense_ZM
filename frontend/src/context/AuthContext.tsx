@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { User } from "../types";
 import { authApi } from "../services/api";
+import { authSessionStore } from "../services/session";
 
 interface AuthContextValue {
   user: User | null;
@@ -18,8 +19,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem("fs_token");
-    const storedUser = localStorage.getItem("fs_user");
+    const storedToken = authSessionStore.getToken();
+    const storedUser = authSessionStore.getUser();
     if (storedToken && storedUser) {
       setToken(storedToken);
       try { setUser(JSON.parse(storedUser)); } catch {}
@@ -30,15 +31,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
     const { access_token, user: userData } = res.data;
-    localStorage.setItem("fs_token", access_token);
-    localStorage.setItem("fs_user", JSON.stringify(userData));
+    authSessionStore.setSession(access_token, userData);
     setToken(access_token);
     setUser(userData);
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem("fs_token");
-    localStorage.removeItem("fs_user");
+    authSessionStore.clearSession();
     setToken(null);
     setUser(null);
   }, []);

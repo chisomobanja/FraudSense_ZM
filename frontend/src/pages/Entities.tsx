@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { entitiesApi } from "../services/api";
 import { Header } from "../components/Layout/Header";
 import { ScoreBar } from "../components/Common/ScoreBar";
 import { PageLoader } from "../components/Common/Spinner";
 import { formatDistanceToNow } from "date-fns";
-import { Network, AlertTriangle } from "lucide-react";
+import { Network, AlertTriangle, GitBranch, Radar, TimerReset } from "lucide-react";
 import clsx from "clsx";
 
 type EntityType = "account" | "device" | "ip_address" | "merchant" | "person" | "organization" | "phone";
@@ -20,6 +21,11 @@ interface Entity {
   total_volume: number;
   first_seen: string;
   last_seen: string;
+}
+
+interface EntityNetwork {
+  nodes: Array<{ id?: string; label?: string; type?: string }>;
+  edges: Array<{ source?: string; target?: string; relation?: string }>;
 }
 
 const TYPE_LABELS: Record<EntityType, string> = {
@@ -38,7 +44,8 @@ export function Entities() {
   const [typeFilter, setTypeFilter] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [network, setNetwork] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
+  const [network, setNetwork] = useState<EntityNetwork | null>(null);
+  const [networkLoading, setNetworkLoading] = useState(false);
 
   async function fetchEntities() {
     setLoading(true);
@@ -54,128 +61,276 @@ export function Entities() {
     }
   }
 
-  useEffect(() => { fetchEntities(); }, [typeFilter, flaggedOnly]);
+  useEffect(() => {
+    fetchEntities();
+  }, [typeFilter, flaggedOnly]);
+
+  useEffect(() => {
+    if (!entities.length) {
+      setSelectedId(null);
+      setNetwork(null);
+      return;
+    }
+    if (!selectedId || !entities.some((entity) => entity.id === selectedId)) {
+      void loadNetwork(entities[0].id);
+    }
+  }, [entities]);
 
   async function loadNetwork(id: string) {
-    if (selectedId === id) { setSelectedId(null); setNetwork(null); return; }
     setSelectedId(id);
+    setNetworkLoading(true);
     try {
       const res = await entitiesApi.network(id, 2);
       setNetwork(res.data);
     } catch {
       setNetwork(null);
+    } finally {
+      setNetworkLoading(false);
     }
   }
 
+  const selectedEntity = useMemo(
+    () => entities.find((entity) => entity.id === selectedId) ?? null,
+    [entities, selectedId]
+  );
+
+  const connectionCount = Math.max(0, (network?.nodes?.length ?? 0) - 1);
+  const relationTypes = Array.from(new Set((network?.edges ?? []).map((edge) => edge.relation ?? "linked"))).slice(0, 6);
+
   return (
     <div className="fade-in">
-      <Header title="Entity Intelligence" subtitle="People, accounts, devices, and their relationships" />
+      <Header title="Entities" subtitle="Relationship intelligence" />
 
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="flex gap-1">
-          {(["", "account", "device", "ip_address", "merchant"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTypeFilter(t)}
-              className={clsx(
-                "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-                typeFilter === t ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
-              )}
-            >
-              {t ? TYPE_LABELS[t] : "All"}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={() => setFlaggedOnly((p) => !p)}
-          className={clsx(
-            "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-            flaggedOnly ? "bg-warning text-black" : "bg-elevated text-text-muted hover:text-text-primary"
-          )}
-        >
-          <AlertTriangle size={11} /> Flagged Only
-        </button>
-      </div>
-
-      {loading ? (
-        <PageLoader />
-      ) : (
-        <div className="space-y-1">
-          {entities.length === 0 && (
-            <div className="text-center py-16 text-text-muted">
-              <Network size={32} className="mx-auto mb-3 opacity-30" />
-              <p>No entities found</p>
-            </div>
-          )}
-
-          {entities.map((entity) => (
-            <div key={entity.id} className={clsx("bg-card overflow-hidden", selectedId === entity.id && "ring-1 ring-fraud")}>
-              <div
-                className="flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-elevated transition-colors"
-                onClick={() => loadNetwork(entity.id)}
+      <div className="intel-page">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex gap-1 flex-wrap">
+            {(["", "account", "device", "ip_address", "merchant", "phone"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTypeFilter(t)}
+                className={clsx(
+                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
+                  typeFilter === t ? "bg-fraud text-white border-fraud" : "bg-card text-text-muted border-border hover:text-text-primary"
+                )}
               >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">
-                      {TYPE_LABELS[entity.entity_type]}
-                    </span>
-                    {entity.is_flagged && (
-                      <span className="text-[10px] font-bold text-fraud uppercase">FLAGGED</span>
-                    )}
-                  </div>
-                  <p className="text-sm text-text-primary font-medium truncate">
-                    {entity.display_name ?? entity.external_id}
-                  </p>
-                  {entity.display_name && (
-                    <p className="text-xs text-text-muted font-mono">{entity.external_id}</p>
-                  )}
-                </div>
+                {t ? TYPE_LABELS[t] : "All"}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setFlaggedOnly((p) => !p)}
+            className={clsx(
+              "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
+              flaggedOnly ? "bg-warning text-black border-warning" : "bg-card text-text-muted border-border hover:text-text-primary"
+            )}
+          >
+            <AlertTriangle size={11} /> Flagged Only
+          </button>
+        </div>
 
-                <div className="flex items-center gap-6 shrink-0">
-                  <div className="w-32">
-                    <ScoreBar score={entity.risk_score} />
-                  </div>
-                  <div className="text-right w-20">
-                    <p className="font-display text-sm text-text-primary">{entity.transaction_count}</p>
-                    <p className="text-[10px] text-text-muted">transactions</p>
-                  </div>
-                  <div className="text-right w-28">
-                    <p className="font-display text-sm text-text-primary">
-                      {entity.total_volume.toLocaleString("en-ZM", { maximumFractionDigits: 0 })}
-                    </p>
-                    <p className="text-[10px] text-text-muted">ZMW volume</p>
-                  </div>
-                  <p className="text-xs text-text-muted w-24 text-right">
-                    {formatDistanceToNow(new Date(entity.last_seen), { addSuffix: true })}
-                  </p>
+        {loading ? (
+          <PageLoader />
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4">
+            <div className="intel-card overflow-hidden">
+              <div className="intel-card-header">
+                <div>
+                  <p className="intel-label">Entity Queue</p>
+                  <p className="text-[12px] text-text-secondary mt-1">{entities.length} profiles in scope</p>
                 </div>
+                <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider">network-first</span>
               </div>
+              <div className="max-h-[calc(100vh-240px)] overflow-y-auto">
+                {entities.length === 0 && (
+                  <div className="text-center py-16 text-text-muted">
+                    <Network size={32} className="mx-auto mb-3 opacity-30" />
+                    <p>No entities found</p>
+                  </div>
+                )}
 
-              {/* Network summary */}
-              {selectedId === entity.id && network && (
-                <div className="px-5 pb-4 border-t border-border">
-                  <div className="mt-3 flex items-center gap-6">
-                    <div className="bg-elevated px-4 py-2">
-                      <p className="font-display text-2xl text-text-primary">{(network.nodes as unknown[]).length}</p>
-                      <p className="text-[10px] text-text-muted">Connected Entities</p>
+                {entities.map((entity) => {
+                  const isSelected = entity.id === selectedId;
+                  return (
+                    <button
+                      key={entity.id}
+                      onClick={() => void loadNetwork(entity.id)}
+                      className={clsx(
+                        "w-full text-left px-4 py-4 border-b border-border-subtle transition-colors",
+                        isSelected ? "bg-elevated" : "hover:bg-elevated/70"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">
+                          {TYPE_LABELS[entity.entity_type]}
+                        </span>
+                        {entity.is_flagged && (
+                          <span className="text-[10px] font-bold text-fraud uppercase">Flagged</span>
+                        )}
+                      </div>
+                      <p className="text-sm text-text-primary font-medium truncate">
+                        {entity.display_name ?? entity.external_id}
+                      </p>
+                      <div className="mt-3">
+                        <ScoreBar score={entity.risk_score} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="intel-card overflow-hidden">
+              {!selectedEntity ? (
+                <div className="p-10 text-center text-text-muted">
+                  Select an entity to review its risk profile and network edges.
+                </div>
+              ) : (
+                <>
+                  <div className="intel-card-header">
+                    <div>
+                      <p className="intel-label">Entity Workspace</p>
+                      <h2 className="text-xl text-text-primary font-semibold mt-2">
+                        {selectedEntity.display_name ?? selectedEntity.external_id}
+                      </h2>
+                      {selectedEntity.display_name && (
+                        <p className="text-[12px] text-text-muted font-mono mt-1">{selectedEntity.external_id}</p>
+                      )}
                     </div>
-                    <div className="bg-elevated px-4 py-2">
-                      <p className="font-display text-2xl text-text-primary">{(network.edges as unknown[]).length}</p>
-                      <p className="text-[10px] text-text-muted">Relationships</p>
+                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-text-muted">
+                      {TYPE_LABELS[selectedEntity.entity_type]}
+                    </span>
+                  </div>
+
+                  <div className="p-5 space-y-5">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                      <InfoBox icon={Radar} label="Risk Score">
+                        <ScoreBar score={selectedEntity.risk_score} />
+                      </InfoBox>
+                      <InfoBox icon={GitBranch} label="Connected Nodes" value={connectionCount} />
+                      <InfoBox icon={TimerReset} label="Last Seen" value={formatDistanceToNow(new Date(selectedEntity.last_seen), { addSuffix: true })} />
+                      <InfoBox icon={Network} label="Activity Volume" value={`${selectedEntity.total_volume.toLocaleString()} ZMW`} />
                     </div>
-                    <div className="text-sm text-text-muted">
-                      Network graph visualization available in enterprise plan.
-                      <br />
-                      <span className="text-text-primary font-medium">{(network.nodes as unknown[]).length > 1 ? `This entity connects to ${(network.nodes as unknown[]).length - 1} other entities.` : "No connections found."}</span>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-4">
+                      <div className="space-y-4">
+                        <div className="intel-card p-4">
+                          <p className="intel-label mb-3">Profile Summary</p>
+                          <div className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="bg-elevated border border-border p-3">
+                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Transactions</p>
+                              <p className="text-text-primary font-semibold">{selectedEntity.transaction_count}</p>
+                            </div>
+                            <div className="bg-elevated border border-border p-3">
+                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">First Seen</p>
+                              <p className="text-text-primary font-semibold">{formatDistanceToNow(new Date(selectedEntity.first_seen), { addSuffix: true })}</p>
+                            </div>
+                            <div className="bg-elevated border border-border p-3">
+                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Status</p>
+                              <p className={clsx("font-semibold", selectedEntity.is_flagged ? "text-fraud" : "text-safe")}>
+                                {selectedEntity.is_flagged ? "Flagged for review" : "Monitoring"}
+                              </p>
+                            </div>
+                            <div className="bg-elevated border border-border p-3">
+                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Cluster Signal</p>
+                              <p className="text-text-primary font-semibold">
+                                {connectionCount > 5 ? "Dense network" : connectionCount > 1 ? "Emerging links" : "Sparse links"}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="intel-card p-4">
+                          <p className="intel-label mb-3">Suspicious Cluster Summary</p>
+                          <p className="text-sm text-text-secondary leading-relaxed">
+                            {connectionCount > 0
+                              ? `This ${TYPE_LABELS[selectedEntity.entity_type].toLowerCase()} connects to ${connectionCount} other entities across ${network?.edges.length ?? 0} known relationships.`
+                              : "No meaningful relationships have been materialized for this entity yet."}
+                          </p>
+                          <div className="intel-divider my-4" />
+                          <div className="flex flex-wrap gap-2">
+                            {relationTypes.length ? relationTypes.map((relation) => (
+                              <span key={relation} className="text-[10px] px-2 py-1 bg-elevated text-text-muted border border-border uppercase tracking-wider">
+                                {relation}
+                              </span>
+                            )) : (
+                              <span className="text-[11px] text-text-muted font-mono">No relationship labels available</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="intel-card p-4">
+                          <p className="intel-label mb-3">Relationship Ledger</p>
+                          {networkLoading ? (
+                            <p className="text-sm text-text-muted">Loading network...</p>
+                          ) : (
+                            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                              {(network?.edges ?? []).length > 0 ? (network?.edges ?? []).map((edge, index) => (
+                                <div key={`${edge.source}-${edge.target}-${index}`} className="bg-elevated border border-border px-3 py-2">
+                                  <p className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                                    {edge.relation ?? "linked"}
+                                  </p>
+                                  <p className="text-xs text-text-secondary mt-1">
+                                    {(edge.source ?? "unknown").slice(0, 18)} {"->"} {(edge.target ?? "unknown").slice(0, 18)}
+                                  </p>
+                                </div>
+                              )) : (
+                                <p className="text-sm text-text-muted">No relationship records returned.</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="intel-card p-4">
+                          <p className="intel-label mb-3">Graph Preview</p>
+                          <div className="bg-elevated border border-border p-4 min-h-[220px] flex flex-col justify-center">
+                            <div className="flex items-center justify-center mb-4">
+                              <div className="w-16 h-16 rounded-full border border-fraud/50 bg-fraud/10 flex items-center justify-center text-fraud font-mono text-xs">
+                                focal
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                              <div className="border border-border p-2 bg-card">{connectionCount} nodes</div>
+                              <div className="border border-border p-2 bg-card">{network?.edges.length ?? 0} edges</div>
+                              <div className="border border-border p-2 bg-card">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
+                            </div>
+                            <p className="text-[11px] text-text-secondary mt-4 text-center leading-relaxed">
+                              This panel is staged for richer graph rendering while already exposing the relationship shape and cluster density.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </>
               )}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InfoBox({
+  icon: Icon,
+  label,
+  value,
+  children,
+}: {
+  icon: typeof Network;
+  label: string;
+  value?: string | number;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="intel-card p-4">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="intel-label">{label}</p>
+        <Icon size={14} className="text-text-muted" />
+      </div>
+      {children ?? <p className="text-xl text-text-primary font-semibold">{value}</p>}
     </div>
   );
 }

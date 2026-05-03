@@ -4,6 +4,7 @@ import numpy as np
 import networkx as nx
 import joblib
 from typing import List, Dict, Any, Tuple
+from app.config import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -28,8 +29,8 @@ class GraphAnalyzer:
                 return True
             except Exception as e:
                 logger.error("graph_analyzer_load_failed", error=str(e))
-        self.is_loaded = True
-        return True
+        self.is_loaded = False
+        return False
 
     def add_transaction(self, sender: str, receiver: str, amount: float, tx_id: str):
         if not self.graph.has_node(sender):
@@ -48,7 +49,7 @@ class GraphAnalyzer:
 
     def score_account(self, account: str) -> Tuple[float, List[str]]:
         if not self.is_loaded or account not in self.graph:
-            return 0.0, []
+            return settings.GRAPH_ANALYZER_FAIL_SCORE, []
 
         reasons = []
         score = 0.0

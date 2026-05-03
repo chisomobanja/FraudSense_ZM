@@ -150,7 +150,7 @@ export function Users() {
                   ))}
                 </select>
                 <p className="text-[10px] text-text-muted mt-1">
-                  Analyst — can investigate & resolve. Viewer — read-only. Admin — full access.
+                  Analyst - can investigate & resolve. Viewer - read-only. Admin - full access.
                 </p>
               </div>
 
@@ -217,7 +217,7 @@ export function Users() {
                       {user.role.replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-xs text-text-muted">{user.tenant_id ?? "—"}</td>
+                  <td className="px-5 py-3 text-xs text-text-muted">{user.tenant_id ?? "-"}</td>
                   <td className="px-5 py-3 text-xs text-text-muted">
                     {user.last_login
                       ? formatDistanceToNow(new Date(user.last_login), { addSuffix: true })

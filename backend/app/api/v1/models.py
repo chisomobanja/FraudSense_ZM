@@ -58,6 +58,51 @@ async def trigger_retrain(
     return {"message": "Model retraining started in background", "status": "accepted"}
 
 
+@router.get("/history")
+async def get_model_history(
+    current_user: User = Depends(require_admin()),
+):
+    history_path = os.path.join(settings.ML_MODELS_PATH, "history.json")
+    if not os.path.exists(history_path):
+        return []
+    with open(history_path) as f:
+        return json.load(f)
+
+
+@router.post("/rollback/{version_tag}")
+async def rollback_model(
+    version_tag: str,
+    current_user: User = Depends(require_admin()),
+):
+    history_path = os.path.join(settings.ML_MODELS_PATH, "history.json")
+    if not os.path.exists(history_path):
+        raise HTTPException(status_code=404, detail="No history found")
+
+    with open(history_path) as f:
+        history = json.load(f)
+
+    target = next((h for h in history if h["version"] == version_tag), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Version not found in history")
+
+    # Update manifest in metrics.json
+    metrics_path = os.path.join(settings.ML_MODELS_PATH, "metrics.json")
+    with open(metrics_path) as f:
+        metrics = json.load(f)
+
+    metrics["manifest"] = target["manifest"]
+    metrics["version_tag"] = target["version"]
+    metrics["last_updated"] = datetime.now(timezone.utc).isoformat()
+    # Note: We keep the performance metrics of the rollback version if we stored them,
+    # but for simplicity we'll just reload the models.
+
+    with open(metrics_path, "w") as f:
+        json.dump(metrics, f, indent=2)
+
+    model_manager.load_all()
+    return {"message": f"Rolled back to version {version_tag}", "status": "success"}
+
+
 @router.get("/feature-importance", response_model=Dict[str, float])
 async def feature_importance(
     current_user: User = Depends(require_admin()),

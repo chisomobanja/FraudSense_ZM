@@ -7,7 +7,7 @@ venv/
 .env
 *.env
 
-# ML models (large binaries — train on the server)
+# ML models (large binaries - train on the server)
 backend/ml_models/
 ml_models/
 *.pkl

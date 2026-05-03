@@ -113,7 +113,7 @@ export function Dashboard() {
         <div className="xl:col-span-2 bg-card p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate — 14 Days</p>
+              <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate - 14 Days</p>
               <p className="font-display text-text-primary text-2xl mt-1">
                 {trend[trend.length - 1]?.fraud_rate?.toFixed(1) ?? "0"}%
               </p>

@@ -4,6 +4,7 @@ import joblib
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 from typing import Tuple
+from app.config import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -18,17 +19,28 @@ class AnomalyDetector:
         self.scaler: StandardScaler = None
         self.is_loaded = False
 
-    def load(self) -> bool:
-        if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
+    def load(self, path: str = None) -> bool:
+        load_path = path or MODEL_PATH
+        scaler_path = load_path.replace(".pkl", "_scaler.pkl") if path else SCALER_PATH
+        
+        if os.path.exists(load_path) and os.path.exists(scaler_path):
             try:
-                self.model = joblib.load(MODEL_PATH)
-                self.scaler = joblib.load(SCALER_PATH)
+                self.model = joblib.load(load_path)
+                self.scaler = joblib.load(scaler_path)
                 self.is_loaded = True
-                logger.info("anomaly_detector_loaded")
+                logger.info("anomaly_detector_loaded", path=load_path)
                 return True
             except Exception as e:
                 logger.error("anomaly_detector_load_failed", error=str(e))
         return False
+
+    def save(self, path: str = None) -> None:
+        save_path = path or MODEL_PATH
+        scaler_path = save_path.replace(".pkl", "_scaler.pkl") if path else SCALER_PATH
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        joblib.dump(self.model, save_path)
+        joblib.dump(self.scaler, scaler_path)
+        logger.info("anomaly_detector_saved", path=save_path)
 
     def train(self, X: np.ndarray) -> dict:
         from app.ml.feature_engineering import extract_features
@@ -37,8 +49,8 @@ class AnomalyDetector:
         X_scaled = self.scaler.fit_transform(X)
 
         self.model = IsolationForest(
-            n_estimators=200,
-            contamination=0.05,
+            n_estimators=settings.ANOMALY_N_ESTIMATORS,
+            contamination=settings.ANOMALY_CONTAMINATION,
             max_samples="auto",
             random_state=42,
             n_jobs=-1,
@@ -63,7 +75,7 @@ class AnomalyDetector:
 
     def predict(self, features: np.ndarray) -> float:
         if not self.is_loaded:
-            return 0.3
+            return settings.ANOMALY_DETECTOR_FAIL_SCORE
 
         try:
             features_2d = features.reshape(1, -1)
@@ -72,7 +84,7 @@ class AnomalyDetector:
             normalized = float(np.clip((raw_score - 0.3) / 0.7, 0.0, 1.0))
             return normalized
         except Exception:
-            return 0.3
+            return settings.ANOMALY_DETECTOR_FAIL_SCORE
 
 
 anomaly_detector = AnomalyDetector()

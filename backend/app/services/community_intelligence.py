@@ -8,17 +8,11 @@ from typing import Dict, Any, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from app.models.community import ScamReport, ReportStatus
+from app.config import settings
 import structlog
 import re
 
 logger = structlog.get_logger()
-
-# Score boost applied when a number is directly matched in verified reports.
-# High enough to push most combined scores into HIGH or CRITICAL range.
-VERIFIED_MATCH_BOOST = 0.45
-
-# Minimum score floor for any verified number — guarantees at least HIGH risk.
-VERIFIED_MATCH_FLOOR = 0.76
 
 CATEGORY_LABELS = {
     "mobile_money_fraud": "Mobile money fraud",
@@ -100,8 +94,8 @@ async def check_community_reports(
 
     return {
         "is_flagged": True,
-        "boost": VERIFIED_MATCH_BOOST,
-        "floor": VERIFIED_MATCH_FLOOR,
+        "boost": settings.COMMUNITY_VERIFIED_MATCH_BOOST,
+        "floor": settings.COMMUNITY_VERIFIED_MATCH_FLOOR,
         "reasons": list(dict.fromkeys(reasons)),  # deduplicate, preserve order
         "categories": categories,
         "report_count": len(reports),

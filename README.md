@@ -1,6 +1,12 @@
-# FraudSense — AI Fraud Intelligence Platform
+# FraudSense - AI Fraud Intelligence Platform
 
 Production-grade AI fraud detection platform built for African financial markets. Designed to start as a fraud detection service and scale into a Palantir-style data intelligence company.
+
+## Documentation
+
+The current codebase documentation lives in [docs/README.md](/Users/banja/Desktop/FraudSense_ZM/docs/README.md).
+
+Start there if you want the repo explained from the actual code instead of older project notes.
 
 ---
 
@@ -152,17 +158,17 @@ FraudSense_ZM/
 
 ### Authentication
 ```
-POST /api/v1/auth/register    — Create user account
-POST /api/v1/auth/login       — Login (returns JWT)
-GET  /api/v1/auth/me          — Current user profile
+POST /api/v1/auth/register    - Create user account
+POST /api/v1/auth/login       - Login (returns JWT)
+GET  /api/v1/auth/me          - Current user profile
 ```
 
 ### Transaction Scoring
 ```
-POST /api/v1/transactions/score   — Real-time fraud score (< 100ms)
-POST /api/v1/transactions/batch   — Bulk transaction scoring
-GET  /api/v1/transactions         — List scored transactions
-GET  /api/v1/transactions/{id}    — Get single transaction
+POST /api/v1/transactions/score   - Real-time fraud score (< 100ms)
+POST /api/v1/transactions/batch   - Bulk transaction scoring
+GET  /api/v1/transactions         - List scored transactions
+GET  /api/v1/transactions/{id}    - Get single transaction
 ```
 
 **Score request:**
@@ -193,31 +199,31 @@ GET  /api/v1/transactions/{id}    — Get single transaction
   "risk_level": "high",
   "fraud_reasons": ["Velocity breach: 6 transactions in 2 minutes"],
   "processing_time_ms": 47,
-  "recommended_action": "REVIEW — Hold transaction, alert analyst"
+  "recommended_action": "REVIEW - Hold transaction, alert analyst"
 }
 ```
 
 ### Alerts
 ```
-GET  /api/v1/alerts              — List alerts (filterable)
-GET  /api/v1/alerts/{id}         — Get alert detail
-POST /api/v1/alerts/{id}/resolve — Resolve alert (fraud/false positive)
+GET  /api/v1/alerts              - List alerts (filterable)
+GET  /api/v1/alerts/{id}         - Get alert detail
+POST /api/v1/alerts/{id}/resolve - Resolve alert (fraud/false positive)
 GET  /api/v1/alerts/stats/summary
 ```
 
 ### Cases
 ```
-POST  /api/v1/cases              — Create investigation case
-GET   /api/v1/cases              — List cases
-GET   /api/v1/cases/{id}         — Case detail with notes
-PATCH /api/v1/cases/{id}         — Update case status/priority
-POST  /api/v1/cases/{id}/notes   — Add investigation note
+POST  /api/v1/cases              - Create investigation case
+GET   /api/v1/cases              - List cases
+GET   /api/v1/cases/{id}         - Case detail with notes
+PATCH /api/v1/cases/{id}         - Update case status/priority
+POST  /api/v1/cases/{id}/notes   - Add investigation note
 ```
 
 ### Dashboard
 ```
-GET /api/v1/dashboard/overview         — KPI summary
-GET /api/v1/dashboard/fraud-trend      — Time-series fraud data
+GET /api/v1/dashboard/overview         - KPI summary
+GET /api/v1/dashboard/fraud-trend      - Time-series fraud data
 GET /api/v1/dashboard/risk-distribution
 GET /api/v1/dashboard/top-merchants
 GET /api/v1/dashboard/recent-activity
@@ -225,14 +231,14 @@ GET /api/v1/dashboard/recent-activity
 
 ### ML Models
 ```
-GET  /api/v1/models/performance        — Model metrics + feature importance
-POST /api/v1/models/retrain            — Trigger background retraining
+GET  /api/v1/models/performance        - Model metrics + feature importance
+POST /api/v1/models/retrain            - Trigger background retraining
 GET  /api/v1/models/feature-importance
 ```
 
 ### WebSocket
 ```
-WS /ws/transactions/live?room=global   — Real-time transaction feed
+WS /ws/transactions/live?room=global   - Real-time transaction feed
 ```
 
 ---
@@ -297,7 +303,7 @@ locust -f tests/load/locustfile.py --host http://localhost:8000
 | `DATABASE_URL` | postgresql+asyncpg://... | Async PostgreSQL URL |
 | `REDIS_URL` | redis://:password@redis:6379/0 | Redis connection |
 | `KAFKA_BOOTSTRAP_SERVERS` | kafka:9092 | Kafka brokers |
-| `SECRET_KEY` | (required) | JWT signing key — change in production! |
+| `SECRET_KEY` | (required) | JWT signing key - change in production! |
 | `FRAUD_SCORE_THRESHOLD_HIGH` | 0.75 | Score above which creates alert |
 | `FRAUD_SCORE_THRESHOLD_MEDIUM` | 0.45 | Score for medium risk |
 | `VELOCITY_WINDOW_SECONDS` | 120 | Velocity check window |

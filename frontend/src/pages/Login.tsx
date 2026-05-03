@@ -29,7 +29,7 @@ export function Login() {
 
   return (
     <div className="min-h-screen bg-black flex">
-      {/* Left — brand panel */}
+      {/* Left - brand panel */}
       <div className="hidden lg:flex w-1/2 bg-surface flex-col justify-between p-12">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-fraud flex items-center justify-center">
@@ -56,7 +56,7 @@ export function Login() {
         </p>
       </div>
 
-      {/* Right — login form */}
+      {/* Right - login form */}
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2 mb-8">

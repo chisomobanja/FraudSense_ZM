@@ -22,24 +22,19 @@ async def get_redis():
 class VelocityEngine:
     """Rule-based velocity checks using Redis sliding window counters."""
 
-    RULES = [
-        {"name": "5_in_2min", "max_count": 5, "window_sec": 120, "score": 0.9, "reason": "5+ transactions in 2 minutes"},
-        {"name": "10_in_10min", "max_count": 10, "window_sec": 600, "score": 0.7, "reason": "10+ transactions in 10 minutes"},
-        {"name": "3_large_in_1hr", "max_count": 3, "window_sec": 3600, "score": 0.8, "reason": "3+ large transactions in 1 hour", "amount_threshold": 5000},
-        {"name": "20_in_1hr", "max_count": 20, "window_sec": 3600, "score": 0.6, "reason": "20+ transactions in 1 hour"},
-        {"name": "50_in_24hr", "max_count": 50, "window_sec": 86400, "score": 0.5, "reason": "50+ transactions in 24 hours"},
-    ]
+    def __init__(self):
+        self.rules = settings.velocity_rules
 
     async def check(self, account: str, amount: float, timestamp: float) -> Tuple[float, List[str]]:
         try:
             r = await get_redis()
         except Exception:
-            return 0.0, []
+            return settings.VELOCITY_ENGINE_FAIL_SCORE, []
 
         max_score = 0.0
         reasons = []
 
-        for rule in self.RULES:
+        for rule in self.rules:
             key = f"velocity:{account}:{rule['name']}"
             window = rule["window_sec"]
             cutoff = timestamp - window

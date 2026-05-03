@@ -10,6 +10,7 @@ import { Models } from "./pages/Models";
 import { Entities } from "./pages/Entities";
 import { Users } from "./pages/Users";
 import { Research } from "./pages/Research";
+import { Screenshots } from "./pages/Screenshots";
 import { Community } from "./pages/Community";
 import { CommunityOps } from "./pages/CommunityOps";
 
@@ -41,6 +42,7 @@ function AppRoutes() {
         <Route path="alerts" element={<Alerts />} />
         <Route path="cases" element={<Cases />} />
         <Route path="entities" element={<Entities />} />
+        <Route path="screenshots" element={<Screenshots />} />
         <Route path="community-ops" element={<CommunityOps />} />
         {isAdmin && <Route path="models" element={<Models />} />}
         {isAdmin && <Route path="users" element={<Users />} />}

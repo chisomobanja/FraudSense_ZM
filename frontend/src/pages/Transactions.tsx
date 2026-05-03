@@ -545,18 +545,18 @@ export function Transactions() {
                     </td>
                     <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.sender_account}</td>
                     <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.receiver_account}</td>
-                    <td className="px-4 py-3 text-xs text-text-muted uppercase font-semibold">{tx.provider ?? "—"}</td>
+                    <td className="px-4 py-3 text-xs text-text-muted uppercase font-semibold">{tx.provider ?? "-"}</td>
                     <td className="px-4 py-3 w-32">
                       <ScoreBar score={tx.fraud_score ?? 0} />
                     </td>
                     <td className="px-4 py-3">
-                      {tx.risk_level ? <RiskBadge level={tx.risk_level} /> : <span className="text-text-muted text-xs">—</span>}
+                      {tx.risk_level ? <RiskBadge level={tx.risk_level} /> : <span className="text-text-muted text-xs">-</span>}
                     </td>
                     <td className={clsx("px-4 py-3 text-xs font-semibold uppercase", STATUS_STYLES[tx.status] ?? "text-text-muted")}>
                       {tx.status.replace(/_/g, " ")}
                     </td>
                     <td className="px-4 py-3 text-xs font-display text-text-muted">
-                      {tx.processing_time_ms ? `${tx.processing_time_ms}ms` : "—"}
+                      {tx.processing_time_ms ? `${tx.processing_time_ms}ms` : "-"}
                     </td>
                   </tr>
                 ))}

@@ -1,7 +1,7 @@
 """
 Self-contained fraud case analysis engine.
 Uses ML scores, alert types, community intelligence, and transaction
-patterns to produce a structured assessment — no external APIs.
+patterns to produce a structured assessment - no external APIs.
 """
 from typing import Dict, Any, List
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,7 +55,7 @@ ACTIONS = {
     "MONITOR": (
         "Flag accounts for enhanced velocity monitoring. "
         "Set automated alerts on the next transaction from these accounts. "
-        "No immediate block required — continue watching activity."
+        "No immediate block required - continue watching activity."
     ),
 }
 
@@ -86,7 +86,7 @@ async def analyse_case(db: AsyncSession, case: Case) -> Dict[str, Any]:
         all_accounts.add(tx.sender_account)
         all_accounts.add(tx.receiver_account)
 
-    # Community report lookup — exact canonical match
+    # Community report lookup - exact canonical match
     all_forms = [f for acc in all_accounts for f in _canonical_forms(acc)]
     comm_res = await db.execute(
         select(ScamReport).where(
@@ -119,13 +119,13 @@ async def analyse_case(db: AsyncSession, case: Case) -> Dict[str, Any]:
         patterns.update(hit_categories)
         indicators.append(
             f"{len(hit_accounts)} account(s) matched {len(community_reports)} verified "
-            f"community scam report(s) — known fraudster number(s)"
+            f"community scam report(s) - known fraudster number(s)"
         )
 
     # 2. Alert-type signals
     alert_types = {a.alert_type.value for a in alerts}
     signal_map = {
-        "velocity_breach": "Velocity breach — multiple rapid transactions detected",
+        "velocity_breach": "Velocity breach - multiple rapid transactions detected",
         "account_takeover": "Behavioral model flagged account takeover indicators",
         "fraud_ring": "Graph analyzer identified fraud ring / mule network links",
         "anomaly_detected": "Isolation Forest flagged statistically abnormal transaction pattern",
@@ -148,7 +148,7 @@ async def analyse_case(db: AsyncSession, case: Case) -> Dict[str, Any]:
     masked = [t for t in transactions if t.is_vpn or t.is_proxy]
     if masked:
         indicators.append(
-            f"{len(masked)} transaction(s) routed through VPN or proxy — identity concealment"
+            f"{len(masked)} transaction(s) routed through VPN or proxy - identity concealment"
         )
 
     # 5. High-risk merchant categories
@@ -177,12 +177,12 @@ async def analyse_case(db: AsyncSession, case: Case) -> Dict[str, Any]:
     # 7. Score-level indicator
     if max_fraud >= 0.90:
         indicators.append(
-            f"XGBoost fraud score {max_fraud:.0%} (max) — well above CRITICAL threshold"
+            f"XGBoost fraud score {max_fraud:.0%} (max) - well above CRITICAL threshold"
         )
     elif max_fraud >= 0.75:
-        indicators.append(f"XGBoost fraud score {max_fraud:.0%} — in CRITICAL range")
+        indicators.append(f"XGBoost fraud score {max_fraud:.0%} - in CRITICAL range")
     elif max_fraud >= 0.45:
-        indicators.append(f"XGBoost fraud score {max_fraud:.0%} — in MEDIUM risk range")
+        indicators.append(f"XGBoost fraud score {max_fraud:.0%} - in MEDIUM risk range")
 
     # 8. Collect ML signal reasons
     ml_signals: List[str] = []

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, desc, and_
+from sqlalchemy import select, func, desc, and_, case
 from datetime import datetime, timedelta
 from typing import Dict, Any, List
 from app.database import get_db
@@ -61,13 +61,16 @@ async def fraud_trend(
     current_user: User = Depends(get_current_user),
 ):
     from sqlalchemy import cast, Date
+    fraud_flag = case(
+        (Transaction.risk_level.in_([RiskLevel.HIGH, RiskLevel.CRITICAL]), 1),
+        else_=0,
+    )
+
     result = await db.execute(
         select(
             cast(Transaction.created_at, Date).label("date"),
             func.count(Transaction.id).label("total"),
-            func.sum(
-                func.cast(Transaction.risk_level.in_([RiskLevel.HIGH, RiskLevel.CRITICAL]), int)
-            ).label("fraud_count"),
+            func.sum(fraud_flag).label("fraud_count"),
             func.avg(Transaction.fraud_score).label("avg_score"),
         )
         .where(Transaction.created_at >= datetime.utcnow() - timedelta(days=days))

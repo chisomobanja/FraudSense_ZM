@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from typing import List
+from typing import List, Optional
 import os
 
 
@@ -8,10 +8,10 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
 
-    DATABASE_URL: str = "postgresql+asyncpg://fraudsense:fraudsense_secret@localhost:5432/fraudsense"
-    DATABASE_SYNC_URL: str = "postgresql://fraudsense:fraudsense_secret@localhost:5432/fraudsense"
+    DATABASE_URL: Optional[str] = None
+    DATABASE_SYNC_URL: Optional[str] = None
 
-    REDIS_URL: str = "redis://:redis_secret@localhost:6379/0"
+    REDIS_URL: Optional[str] = None
     KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
     KAFKA_TOPIC_TRANSACTIONS: str = "transactions"
 
@@ -23,15 +23,68 @@ class Settings(BaseSettings):
 
     ML_MODELS_PATH: str = "/app/ml_models"
 
+    # Fraud score thresholds for risk classification
     FRAUD_SCORE_THRESHOLD_HIGH: float = 0.75
     FRAUD_SCORE_THRESHOLD_MEDIUM: float = 0.45
 
-    VELOCITY_WINDOW_SECONDS: int = 120
-    VELOCITY_MAX_TRANSACTIONS: int = 5
+    # Model fail-safe defaults (when models cannot load)
+    FRAUD_CLASSIFIER_FAIL_SCORE: float = 0.85
+    ANOMALY_DETECTOR_FAIL_SCORE: float = 0.7
+    BEHAVIORAL_MODEL_FAIL_SCORE: float = 0.5
+    VELOCITY_ENGINE_FAIL_SCORE: float = 0.5
+    GRAPH_ANALYZER_FAIL_SCORE: float = 0.3
+
+    # Scoring engine weights (must sum to 1.0)
+    SCORE_WEIGHT_CLASSIFIER: float = 0.45
+    SCORE_WEIGHT_ANOMALY: float = 0.20
+    SCORE_WEIGHT_BEHAVIORAL: float = 0.15
+    SCORE_WEIGHT_VELOCITY: float = 0.10
+    SCORE_WEIGHT_GRAPH: float = 0.10
+
+    # Risk level thresholds for final scoring
+    RISK_THRESHOLD_CRITICAL: float = 0.85
+    RISK_THRESHOLD_HIGH: float = 0.75
+    RISK_THRESHOLD_MEDIUM: float = 0.45
+
+    # Community intelligence scoring
+    COMMUNITY_VERIFIED_MATCH_BOOST: float = 0.45
+    COMMUNITY_VERIFIED_MATCH_FLOOR: float = 0.76
+
+    # Velocity engine rules (JSON string: [{"name": "...", "max_count": N, "window_sec": S, "score": 0.X, "reason": "..."}])
+    VELOCITY_RULES: str = '[{"name": "5_in_2min", "max_count": 5, "window_sec": 120, "score": 0.9, "reason": "5+ transactions in 2 minutes"}, {"name": "10_in_10min", "max_count": 10, "window_sec": 600, "score": 0.7, "reason": "10+ transactions in 10 minutes"}, {"name": "3_large_in_1hr", "max_count": 3, "window_sec": 3600, "score": 0.8, "reason": "3+ large transactions in 1 hour", "amount_threshold": 5000}, {"name": "20_in_1hr", "max_count": 20, "window_sec": 3600, "score": 0.6, "reason": "20+ transactions in 1 hour"}, {"name": "50_in_24hr", "max_count": 50, "window_sec": 86400, "score": 0.5, "reason": "50+ transactions in 24 hours"}]'
+
+    # Behavioral model parameters
+    BEHAVIORAL_CONTAMINATION: float = 0.05
+
+    # Anomaly detector parameters
+    ANOMALY_CONTAMINATION: float = 0.05
+    ANOMALY_N_ESTIMATORS: int = 200
+
+    # XGBoost classifier parameters
+    XGB_N_ESTIMATORS: int = 300
+    XGB_MAX_DEPTH: int = 6
+    XGB_LEARNING_RATE: float = 0.05
+    XGB_SUBSAMPLE: float = 0.8
+    XGB_COLSAMPLE_BYTREE: float = 0.8
 
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]
+
+    @property
+    def velocity_rules(self) -> list:
+        import json
+        return json.loads(self.VELOCITY_RULES)
+
+    @property
+    def score_weights(self) -> dict:
+        return {
+            "classifier": self.SCORE_WEIGHT_CLASSIFIER,
+            "anomaly": self.SCORE_WEIGHT_ANOMALY,
+            "behavioral": self.SCORE_WEIGHT_BEHAVIORAL,
+            "velocity": self.SCORE_WEIGHT_VELOCITY,
+            "graph": self.SCORE_WEIGHT_GRAPH,
+        }
 
     class Config:
         env_file = ".env"

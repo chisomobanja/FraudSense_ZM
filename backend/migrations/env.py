@@ -19,9 +19,14 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-database_url = os.environ.get("DATABASE_URL", "")
+database_url = os.environ.get("DATABASE_URL", "").strip()
+print(f"DEBUG: Using database URL: '{database_url}'")
 if database_url:
+    # Ensure the URL is correctly set in the config object
     config.set_main_option("sqlalchemy.url", database_url)
+    # Also set it for the specific section if needed
+    if config.config_ini_section:
+        config.set_section_option(config.config_ini_section, "sqlalchemy.url", database_url)
 
 
 def run_migrations_offline() -> None:

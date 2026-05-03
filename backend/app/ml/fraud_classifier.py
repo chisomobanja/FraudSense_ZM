@@ -4,6 +4,7 @@ import joblib
 import xgboost as xgb
 from typing import Tuple, List
 from app.ml.feature_engineering import extract_features, FEATURE_NAMES
+from app.config import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -16,16 +17,23 @@ class FraudClassifier:
         self.model: xgb.XGBClassifier = None
         self.is_loaded = False
 
-    def load(self) -> bool:
-        if os.path.exists(MODEL_PATH):
+    def load(self, path: str = None) -> bool:
+        load_path = path or MODEL_PATH
+        if os.path.exists(load_path):
             try:
-                self.model = joblib.load(MODEL_PATH)
+                self.model = joblib.load(load_path)
                 self.is_loaded = True
-                logger.info("fraud_classifier_loaded", path=MODEL_PATH)
+                logger.info("fraud_classifier_loaded", path=load_path)
                 return True
             except Exception as e:
                 logger.error("fraud_classifier_load_failed", error=str(e))
         return False
+
+    def save(self, path: str = None) -> None:
+        save_path = path or MODEL_PATH
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        joblib.dump(self.model, save_path)
+        logger.info("fraud_classifier_saved", path=save_path)
 
     def train(self, X: np.ndarray, y: np.ndarray) -> dict:
         from sklearn.model_selection import train_test_split
@@ -36,11 +44,11 @@ class FraudClassifier:
         scale_pos_weight = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
 
         self.model = xgb.XGBClassifier(
-            n_estimators=300,
-            max_depth=6,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
+            n_estimators=settings.XGB_N_ESTIMATORS,
+            max_depth=settings.XGB_MAX_DEPTH,
+            learning_rate=settings.XGB_LEARNING_RATE,
+            subsample=settings.XGB_SUBSAMPLE,
+            colsample_bytree=settings.XGB_COLSAMPLE_BYTREE,
             scale_pos_weight=scale_pos_weight,
             use_label_encoder=False,
             eval_metric="auc",
@@ -71,7 +79,7 @@ class FraudClassifier:
 
     def predict(self, transaction: dict) -> Tuple[float, List[str]]:
         if not self.is_loaded:
-            return 0.5, ["model_not_loaded"]
+            return settings.FRAUD_CLASSIFIER_FAIL_SCORE, ["model_not_loaded"]
 
         features = extract_features(transaction).reshape(1, -1)
         prob = float(self.model.predict_proba(features)[0, 1])
@@ -81,7 +89,7 @@ class FraudClassifier:
 
     def predict_batch(self, transactions: list) -> List[Tuple[float, List[str]]]:
         if not self.is_loaded:
-            return [(0.5, ["model_not_loaded"]) for _ in transactions]
+            return [(settings.FRAUD_CLASSIFIER_FAIL_SCORE, ["model_not_loaded"]) for _ in transactions]
         results = []
         for t in transactions:
             results.append(self.predict(t))

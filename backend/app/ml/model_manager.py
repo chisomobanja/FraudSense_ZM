@@ -19,21 +19,47 @@ class ModelManager:
         self.metrics: Dict[str, Any] = {}
         self.model_version = MODEL_VERSION
         self.loaded_at: str = None
+        self.last_updated_on_disk: str = None
 
     def load_all(self) -> bool:
+        self._load_metrics()
+        manifest = self.metrics.get("manifest", {})
+        
+        # Manifest maps component -> filename
+        clf_name = manifest.get("fraud_classifier", "fraud_classifier.pkl")
+        ano_name = manifest.get("anomaly_detector", "anomaly_detector.pkl")
+        beh_name = manifest.get("behavioral_model", "behavioral_model.pkl")
+
         success = True
-        if not fraud_classifier.load():
-            logger.warning("fraud_classifier not found — will use defaults until trained")
+        if not fraud_classifier.load(os.path.join(os.path.dirname(METRICS_PATH), clf_name)):
+            logger.warning("fraud_classifier not found")
             success = False
-        if not anomaly_detector.load():
+        if not anomaly_detector.load(os.path.join(os.path.dirname(METRICS_PATH), ano_name)):
             logger.warning("anomaly_detector not found")
             success = False
-        behavioral_model.load()
+        
+        behavioral_model.load(os.path.join(os.path.dirname(METRICS_PATH), beh_name))
         graph_analyzer.load()
 
         self.loaded_at = datetime.utcnow().isoformat()
-        self._load_metrics()
+        self.last_updated_on_disk = self.metrics.get("last_updated")
         return success
+
+    def check_for_updates(self):
+        """Check if models on disk have been updated and reload if necessary."""
+        if not os.path.exists(METRICS_PATH):
+            return
+
+        try:
+            with open(METRICS_PATH) as f:
+                new_metrics = json.load(f)
+                new_update_time = new_metrics.get("last_updated")
+                
+                if new_update_time and new_update_time != self.last_updated_on_disk:
+                    logger.info("new_models_detected_on_disk", last_updated=new_update_time)
+                    self.load_all()
+        except Exception as e:
+            logger.error("check_for_updates_failed", error=str(e))
 
     def _load_metrics(self):
         if os.path.exists(METRICS_PATH):
@@ -54,8 +80,13 @@ class ModelManager:
             "model_version": self.model_version,
             "loaded_at": self.loaded_at,
             "training_summary": {
+                "training_mode": self.metrics.get("training_mode", "real_data_only"),
                 "trained_on": self.metrics.get("trained_on", 0),
+                "real_samples": self.metrics.get("real_samples", 0),
+                "real_fraud_count": self.metrics.get("real_fraud_count", 0),
+                "real_legit_count": self.metrics.get("real_legit_count", 0),
                 "fraud_rate": self.metrics.get("fraud_rate", 0),
+                # Legacy keys kept for compatibility
                 "community_samples": self.metrics.get("community_samples", 0),
                 "community_reports_used": self.metrics.get("community_reports_used", 0),
             },

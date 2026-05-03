@@ -1,7 +1,46 @@
+import json
+import os
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List
 from datetime import datetime
+
+FEATURE_STATS_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "feature_stats.json")
+
+
+def compute_historical_stats(transactions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute historical statistics from a list of transactions."""
+    if not transactions:
+        return {"mean_amount": 0, "std_amount": 1}
+    amounts = [float(t.get("amount", 0)) for t in transactions]
+    mean_amount = sum(amounts) / len(amounts)
+    variance = sum((a - mean_amount) ** 2 for a in amounts) / len(amounts)
+    std_amount = variance ** 0.5
+    return {
+        "mean_amount": mean_amount,
+        "std_amount": max(std_amount, 1.0),
+    }
+
+
+def save_feature_stats(stats: Dict[str, Any], path: str = None) -> None:
+    """Save feature statistics to disk."""
+    if path is None:
+        path = FEATURE_STATS_PATH
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(stats, f)
+
+
+def load_feature_stats(path: str = None) -> Dict[str, Any]:
+    """Load feature statistics from disk."""
+    if path is None:
+        path = FEATURE_STATS_PATH
+    if os.path.exists(path):
+        with open(path, "r") as f:
+            return json.load(f)
+    raise FileNotFoundError(
+        f"Feature stats not found at {path}. Train models first or provide historical_stats."
+    )
 
 
 MERCHANT_CATEGORIES = {
@@ -61,30 +100,43 @@ FEATURE_NAMES = [
 ]
 
 
+from app.ml.normalization import normalize_transaction
+
 def extract_features(transaction: Dict[str, Any], historical_stats: Dict[str, Any] = None) -> np.ndarray:
+    """
+    Extract features from a transaction.
+    If historical_stats is not provided, loads from saved stats file.
+    Raises FileNotFoundError if no stats are available.
+    """
+    # Normalize input to ensure parity between OCR and live API
+    transaction = normalize_transaction(transaction)
+
+    if historical_stats is None:
+        historical_stats = load_feature_stats()
+
     hour = datetime.utcnow().hour
     dow = datetime.utcnow().weekday()
 
-    amount = float(transaction.get("amount", 0))
+    amount = transaction["amount"]
     amount_log = np.log1p(amount)
     is_weekend = 1 if dow >= 5 else 0
     is_night = 1 if hour < 6 or hour >= 22 else 0
 
-    mc_raw = str(transaction.get("merchant_category", "unknown") or "unknown").lower()
+    mc_raw = transaction["merchant_category"]
     merchant_category_enc = MERCHANT_CATEGORIES.get(mc_raw, MERCHANT_CATEGORIES["unknown"])
 
-    pm_raw = str(transaction.get("payment_method", "mobile_money") or "mobile_money").lower()
+    pm_raw = transaction["payment_method"]
     payment_method_enc = PAYMENT_METHODS.get(pm_raw, 0)
 
-    provider_raw = str(transaction.get("provider", "unknown") or "unknown").lower()
+    provider_raw = transaction["provider"]
     provider_enc = PROVIDERS.get(provider_raw, PROVIDERS["unknown"])
 
-    is_vpn = int(bool(transaction.get("is_vpn", False)))
-    is_proxy = int(bool(transaction.get("is_proxy", False)))
+    is_vpn = int(transaction["is_vpn"])
+    is_proxy = int(transaction["is_proxy"])
     has_device = 1 if transaction.get("device_fingerprint") else 0
 
-    mean_amount = historical_stats.get("mean_amount", 500) if historical_stats else 500
-    std_amount = historical_stats.get("std_amount", 1000) if historical_stats else 1000
+    mean_amount = historical_stats["mean_amount"]
+    std_amount = historical_stats["std_amount"]
     amount_zscore = (amount - mean_amount) / max(std_amount, 1)
 
     is_round = 1 if amount % 100 == 0 else 0
@@ -120,6 +172,8 @@ def extract_features(transaction: Dict[str, Any], historical_stats: Dict[str, An
     return features
 
 
-def build_dataframe(transactions: List[Dict[str, Any]]) -> pd.DataFrame:
-    rows = [extract_features(t) for t in transactions]
+def build_dataframe(transactions: List[Dict[str, Any]], historical_stats: Dict[str, Any] = None) -> pd.DataFrame:
+    if historical_stats is None:
+        historical_stats = load_feature_stats()
+    rows = [extract_features(t, historical_stats) for t in transactions]
     return pd.DataFrame(rows, columns=FEATURE_NAMES)

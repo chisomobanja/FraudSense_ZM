@@ -265,11 +265,11 @@ export function Community() {
             Fraud Intelligence Platform
           </p>
           <h1 className="font-display text-5xl text-white mb-5 leading-tight max-w-3xl">
-            Protecting African Finance<br />from Fraud — in Real Time
+            Protecting African Finance<br />from Fraud - in Real Time
           </h1>
           <p className="text-text-secondary text-lg mb-10 max-w-2xl leading-relaxed">
             FraudSense gives banks, fintechs, and mobile money operators real-time fraud detection,
-            sub-second ML scoring, and a community intelligence database — built for African financial markets.
+            sub-second ML scoring, and a community intelligence database - built for African financial markets.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -352,7 +352,7 @@ export function Community() {
         </div>
       </section>
 
-      {/* ── Community Stats bar ─────────────────────────────────── */}
+      {/* Community Stats bar */}
       {stats && (
         <div className="border-b border-border bg-elevated">
           <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap gap-10">
@@ -365,7 +365,7 @@ export function Community() {
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Verified Reports</p>
             </div>
             <div>
-              <p className="font-display text-2xl text-white">{stats.unique_numbers_reported?.toLocaleString() ?? "—"}</p>
+              <p className="font-display text-2xl text-white">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Unique Numbers Flagged</p>
             </div>
             <div>
@@ -376,7 +376,7 @@ export function Community() {
         </div>
       )}
 
-      {/* ── Free Lookup Tool (SEO anchor) ───────────────────────── */}
+      {/* Free Lookup Tool (SEO anchor) */}
       <section id="lookup" className="border-b border-border bg-surface">
         <div className="max-w-6xl mx-auto px-6 py-14">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Free Community Tool</p>
@@ -386,7 +386,7 @@ export function Community() {
           <p className="text-text-secondary text-base mb-8 max-w-xl">
             Search our verified database of scam numbers reported across Zambia and the region.
             Used to catch mobile money fraud, impersonation calls, and investment scams.
-            Free — no account required.
+            Free - no account required.
           </p>
 
           <form onSubmit={handleLookup} className="flex gap-3 max-w-xl">
@@ -464,7 +464,7 @@ export function Community() {
                         <div className="flex items-center gap-2 mb-2">
                           <CategoryLabel cat={report.category} />
                           {report.status === "verified" && (
-                            <span className="text-[11px] font-bold text-safe uppercase tracking-wider">✓ Verified</span>
+                            <span className="text-[11px] font-bold text-safe uppercase tracking-wider">Verified</span>
                           )}
                         </div>
                         <p className="text-text-secondary text-sm leading-relaxed">
@@ -502,7 +502,7 @@ export function Community() {
                           onClick={() => handleUpvote(report.id)}
                           className="mt-2 text-xs text-text-muted hover:text-warning flex items-center gap-1 ml-auto"
                         >
-                          ▲ {report.upvotes}
+                          Upvotes: {report.upvotes}
                         </button>
                       </div>
                     </div>
@@ -654,7 +654,7 @@ export function Community() {
                         </td>
                         <td className="px-4 py-3">
                           {r.status === "verified" ? (
-                            <span className="text-safe text-xs font-bold">✓ Verified</span>
+                            <span className="text-safe text-xs font-bold">Verified</span>
                           ) : (
                             <span className="text-text-muted text-xs">Pending</span>
                           )}
@@ -766,7 +766,7 @@ export function Community() {
                     className="w-full bg-surface border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
                   >
                     {TIERS.filter((t) => t.tier !== "enterprise").map((t) => (
-                      <option key={t.tier} value={t.tier}>{t.name} — {t.limit}</option>
+                      <option key={t.tier} value={t.tier}>{t.name} - {t.limit}</option>
                     ))}
                   </select>
                 </div>
@@ -792,7 +792,7 @@ export function Community() {
                 <CheckCircle size={18} className="text-safe" />
                 <p className="text-safe font-semibold">API key created</p>
               </div>
-              <p className="text-text-secondary text-sm mb-3">Copy your key now — it won't be shown again.</p>
+              <p className="text-text-secondary text-sm mb-3">Copy your key now - it will not be shown again.</p>
               <div className="flex items-center gap-2 bg-surface border border-border px-3 py-2.5 mb-4">
                 <code className="flex-1 text-xs font-mono text-white break-all">{apiKeyResult.raw_key}</code>
                 <button onClick={() => copyKey(apiKeyResult.raw_key)} className="shrink-0 text-text-muted hover:text-white">
@@ -800,15 +800,15 @@ export function Community() {
                 </button>
               </div>
               <p className="text-text-muted text-xs">
-                Plan: <span className="text-white capitalize">{apiKeyResult.tier}</span> &nbsp;·&nbsp;
-                Daily limit: <span className="text-white">{apiKeyResult.daily_limit.toLocaleString()} lookups</span>
+                Plan: <span className="text-white capitalize">{apiKeyResult.tier}</span> | Daily limit:{" "}
+                <span className="text-white">{apiKeyResult.daily_limit.toLocaleString()} lookups</span>
               </p>
             </div>
           )}
         </div>
       </section>
 
-      {/* ── Footer ──────────────────────────────────────────────── */}
+      {/* Footer */}
       <footer className="border-t border-border bg-surface">
         <div className="max-w-6xl mx-auto px-6 py-8">
           <div className="flex items-start justify-between mb-6">
@@ -843,7 +843,7 @@ export function Community() {
           </div>
           <div className="flex items-center justify-between pt-5 border-t border-border">
             <p className="text-text-muted text-xs">
-              © {new Date().getFullYear()} FraudSense Technologies · Zambia
+              (c) {new Date().getFullYear()} FraudSense Technologies | Zambia
             </p>
             <div className="flex items-center gap-2 text-text-muted text-xs">
               <AlertTriangle size={11} />

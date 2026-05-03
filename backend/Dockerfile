@@ -7,6 +7,12 @@ RUN apt-get update && apt-get install -y \
     g++ \
     libpq-dev \
     curl \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    libgl1 \
+    libglx-mesa0 \
+    libglib2.0-0 \
+    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -14,10 +20,10 @@ RUN pip install --no-cache-dir --timeout=300 -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/ml_models
+RUN mkdir -p /app/ml_models /app/backups
 
 COPY scripts/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN chmod +x /entrypoint.sh /app/scripts/backup_db.sh
 
 EXPOSE 8000
 
