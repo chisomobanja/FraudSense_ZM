@@ -1,7 +1,7 @@
 import { useState, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Shield, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 export function Login() {
   const { login } = useAuth();
@@ -32,12 +32,9 @@ export function Login() {
       {/* Left - brand panel */}
       <div className="hidden lg:flex w-1/2 bg-surface flex-col justify-between p-12">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-fraud flex items-center justify-center">
-            <Shield size={20} className="text-white" />
-          </div>
           <div>
-            <span className="font-display text-white text-2xl">FRAUD</span>
-            <span className="font-display text-fraud text-2xl">SENSE</span>
+            <span className="font-display text-white text-2xl">FRAUDSENSE</span>
+            <span className="font-display text-fraud text-2xl"> ZM</span>
           </div>
         </div>
 
@@ -52,7 +49,7 @@ export function Login() {
         </div>
 
         <p className="text-text-muted text-xs">
-          © {new Date().getFullYear()} FraudSense Technologies · Zambia
+          © {new Date().getFullYear()} FraudSense ZM
         </p>
       </div>
 
@@ -60,10 +57,8 @@ export function Login() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-8 h-8 bg-fraud flex items-center justify-center">
-              <Shield size={16} className="text-white" />
-            </div>
             <span className="font-display text-white text-xl">FRAUDSENSE</span>
+            <span className="font-display text-fraud text-xl"> ZM</span>
           </div>
 
           <h1 className="font-display text-3xl text-white mb-1">SIGN IN</h1>

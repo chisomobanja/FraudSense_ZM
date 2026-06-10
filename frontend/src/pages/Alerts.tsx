@@ -102,7 +102,7 @@ export function Alerts() {
             const scoreColor = fraudPct >= 85 ? "#E8192C" : fraudPct >= 75 ? "#FF5722" : fraudPct >= 45 ? "#FFB300" : "#00CC6A";
 
             return (
-              <div key={alert.id} className={clsx("bg-card overflow-hidden", expanded && "ring-1 ring-fraud")}>
+              <div key={alert.id} className={clsx("overflow-hidden", expanded && "ring-1 ring-fraud")}>
                 {/* Alert header */}
                 <div
                   className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-elevated transition-colors"
@@ -144,7 +144,7 @@ export function Alerts() {
 
                 {/* Expanded detail */}
                 {expanded && (
-                  <div className="px-6 pb-5 pt-0 border-t border-border">
+                  <div className="px-6 pb-5 pt-0">
                     {alert.description && (
                       <p className="text-sm text-text-secondary mb-4 mt-4">{alert.description}</p>
                     )}

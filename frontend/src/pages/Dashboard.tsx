@@ -82,11 +82,11 @@ export function Dashboard() {
         subtitle="Real-time fraud intelligence overview"
       />
 
-      {/* Compact KPI Strip — single card with inline metrics */}
-      <div className="bg-card mb-6">
-        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-elevated">
+      {/* KPI Strip */}
+      <div className="mb-6">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-elevated">
           {kpis.map((k) => (
-            <div key={k.label} className="px-5 py-4 flex items-center gap-4">
+            <div key={k.label} className="bg-black px-5 py-4 flex items-center gap-4">
               <div
                 className="w-9 h-9 flex items-center justify-center shrink-0"
                 style={{ backgroundColor: `${k.accent}18` }}
@@ -105,11 +105,10 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Combined: Fraud Trend + Risk Distribution — single card, split layout */}
-      <div className="bg-card p-5 mb-6">
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Fraud Trend (2/3 width) */}
-          <div className="xl:col-span-2">
+      {/* Fraud Trend + Risk Distribution */}
+      <div className="mb-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-px bg-elevated">
+          <div className="bg-black p-5 xl:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate — 14 Days</p>
@@ -145,8 +144,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Risk Distribution (1/3 width) — inside the same card */}
-          <div className="xl:border-l xl:border-elevated xl:pl-6">
+          <div className="bg-black p-5">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Risk Distribution</p>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={riskDist} layout="vertical" margin={{ left: 0, right: 20 }}>
@@ -162,11 +160,10 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Combined: Merchant Risk + Recent Transactions — single card, split layout */}
-      <div className="bg-card p-5 mb-4">
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Merchant risk (1/3) */}
-          <div>
+      {/* Merchant Risk + Recent Transactions */}
+      <div className="mb-4">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-px bg-elevated">
+          <div className="bg-black p-5">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Merchant Risk</p>
             <div className="space-y-3">
               {merchants.slice(0, 6).map((m) => (
@@ -191,8 +188,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Recent activity (2/3) */}
-          <div className="xl:col-span-2 xl:border-l xl:border-elevated xl:pl-6">
+          <div className="bg-black p-5 xl:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Recent Transactions</p>
               <Activity size={14} className="text-text-muted" />
@@ -219,9 +215,9 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Live WS feed — only shown when there's live data */}
+      {/* Live WS feed */}
       {liveLog.length > 0 && (
-        <div className="bg-card p-5">
+        <div className="p-5">
           <div className="flex items-center gap-2 mb-4">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Live Transaction Feed</p>
             <span className="w-2 h-2 rounded-full bg-safe pulse-dot" />

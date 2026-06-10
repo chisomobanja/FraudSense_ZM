@@ -84,7 +84,7 @@ export function Users() {
       {/* Create User Modal */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="bg-card w-full max-w-md p-6 relative">
+          <div className="bg-elevated w-full max-w-md p-6 relative">
             <button
               onClick={() => setShowCreate(false)}
               className="absolute top-4 right-4 text-text-muted hover:text-text-primary"
@@ -194,7 +194,7 @@ export function Users() {
           </button>
         </div>
       ) : (
-        <div className="bg-card overflow-hidden">
+        <div className="bg-surface overflow-hidden">
           <table className="w-full">
             <thead>
               <tr className="border-b border-border">

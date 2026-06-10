@@ -171,7 +171,7 @@ export function Transactions() {
       {/* Score Transaction Modal */}
       {showScore && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 overflow-y-auto py-8">
-          <div className="bg-card w-full max-w-lg mx-4 relative">
+          <div className="bg-elevated w-full max-w-lg mx-4 relative">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border">
               <h2 className="text-sm font-bold uppercase tracking-widest text-text-primary">Score Transaction</h2>
               <button onClick={closeModal} className="text-text-muted hover:text-text-primary">
@@ -514,7 +514,7 @@ export function Transactions() {
         </div>
       ) : (
         <>
-          <div className="bg-card overflow-hidden">
+          <div className="bg-surface overflow-hidden">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">

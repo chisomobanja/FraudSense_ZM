@@ -10,7 +10,6 @@ import {
   Camera,
   Users,
   LogOut,
-  Shield,
   BookOpen,
   Database,
 } from "lucide-react";
@@ -40,15 +39,11 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-6">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-fraud flex items-center justify-center shrink-0">
-            <Shield size={16} className="text-white" />
-          </div>
           <div>
-            <span className="font-display text-white text-lg tracking-wide">FRAUD</span>
-            <span className="font-display text-fraud text-lg tracking-wide">SENSE</span>
+            <span className="font-display text-white text-lg tracking-wide">FRAUDSENSE</span>
+            <span className="font-display text-fraud text-lg tracking-wide"> ZM</span>
           </div>
         </div>
-        <p className="text-text-muted text-[10px] mt-1 font-medium tracking-widest uppercase">Intelligence Platform</p>
       </div>
 
       {/* Nav */}

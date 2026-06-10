@@ -119,8 +119,8 @@ export function Cases() {
                 key={s}
                 onClick={() => setStatusFilter(s)}
                 className={clsx(
-                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
-                  statusFilter === s ? "bg-fraud text-white border-fraud" : "bg-card text-text-muted border-border hover:text-text-primary"
+                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                  statusFilter === s ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
                 )}
               >
                 {s ? s.replace(/_/g, " ") : "All"}
@@ -143,19 +143,19 @@ export function Cases() {
                 value={newCase.title}
                 onChange={(e) => setNewCase((p) => ({ ...p, title: e.target.value }))}
                 placeholder="Case title *"
-                className="md:col-span-2 bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted border border-border"
+                className="md:col-span-2 bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
               />
               <textarea
                 value={newCase.description}
                 onChange={(e) => setNewCase((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Description..."
                 rows={2}
-                className="md:col-span-2 bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud resize-none placeholder:text-text-muted border border-border"
+                className="md:col-span-2 bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud resize-none placeholder:text-text-muted"
               />
               <select
                 value={newCase.priority}
                 onChange={(e) => setNewCase((p) => ({ ...p, priority: e.target.value }))}
-                className="bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud border border-border"
+                className="bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud"
               >
                 {["critical", "high", "medium", "low"].map((p) => (
                   <option key={p} value={p}>{p.toUpperCase()}</option>
@@ -166,7 +166,7 @@ export function Cases() {
               <button onClick={createCase} className="px-4 py-2 bg-fraud text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#cc0f22] transition-colors">
                 Create Case
               </button>
-              <button onClick={() => setShowCreate(false)} className="px-4 py-2 bg-elevated text-text-muted text-xs font-semibold hover:text-text-primary border border-border">
+              <button onClick={() => setShowCreate(false)} className="px-4 py-2 bg-elevated text-text-muted text-xs font-semibold hover:text-text-primary">
                 Cancel
               </button>
             </div>
@@ -263,14 +263,14 @@ export function Cases() {
                           <p className="intel-label mb-3">Case Controls</p>
                           <div className="flex gap-2 flex-wrap">
                             {(["investigating", "escalated", "closed_fraud", "closed_cleared"] as CaseStatus[]).map((s) => (
-                              <button
-                                key={s}
-                                onClick={() => updateStatus(selectedCase.id, s)}
-                                disabled={selectedCase.status === s}
-                                className="px-3 py-1.5 bg-elevated text-text-muted text-[11px] font-semibold uppercase tracking-wider hover:text-text-primary disabled:opacity-30 transition-colors border border-border"
-                              >
-                                {s.replace(/_/g, " ")}
-                              </button>
+                            <button
+                              key={s}
+                              onClick={() => updateStatus(selectedCase.id, s)}
+                              disabled={selectedCase.status === s}
+                              className="px-3 py-1.5 bg-elevated text-text-muted text-[11px] font-semibold uppercase tracking-wider hover:text-text-primary disabled:opacity-30 transition-colors"
+                            >
+                              {s.replace(/_/g, " ")}
+                            </button>
                             ))}
                           </div>
                         </div>
@@ -281,7 +281,7 @@ export function Cases() {
                             <button
                               onClick={() => runAnalysis(selectedCase.id)}
                               disabled={analysisLoading === selectedCase.id}
-                              className="flex items-center gap-2 px-4 py-2 bg-elevated text-text-secondary text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors disabled:opacity-50 border border-border"
+                              className="flex items-center gap-2 px-4 py-2 bg-elevated text-text-secondary text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors disabled:opacity-50"
                             >
                               <Activity size={13} className={analysisLoading === selectedCase.id ? "animate-pulse" : ""} />
                               {analysisLoading === selectedCase.id ? "Analysing..." : "Run Fraud Analysis"}
@@ -307,7 +307,7 @@ export function Cases() {
                           <p className="intel-label mb-3">Connected Entities</p>
                           <div className="space-y-2">
                             {(selectedCase.suspect_accounts?.length ? selectedCase.suspect_accounts : ["No suspect accounts linked"]).map((acc) => (
-                              <div key={acc} className="bg-elevated border border-border px-3 py-2 text-xs text-text-secondary font-mono">
+                              <div key={acc} className="bg-elevated px-3 py-2 text-xs text-text-secondary font-mono">
                                 {acc}
                               </div>
                             ))}
@@ -317,7 +317,7 @@ export function Cases() {
                               <p className="intel-label mt-4 mb-2">Tags</p>
                               <div className="flex flex-wrap gap-2">
                                 {selectedCase.tags.map((tag) => (
-                                  <span key={tag} className="text-[10px] px-2 py-1 bg-elevated text-text-muted font-medium uppercase tracking-wider border border-border">
+                                  <span key={tag} className="text-[10px] px-2 py-1 bg-elevated text-text-muted font-medium uppercase tracking-wider">
                                     {tag}
                                   </span>
                                 ))}
@@ -330,7 +330,7 @@ export function Cases() {
                           <p className="intel-label mb-3">Timeline & Notes</p>
                           <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                             {selectedCase.notes.length > 0 ? selectedCase.notes.map((note) => (
-                              <div key={note.id} className="bg-elevated px-4 py-3 border border-border">
+                              <div key={note.id} className="bg-elevated px-4 py-3">
                                 <div className="flex items-center justify-between mb-1">
                                   <span className="text-xs font-semibold text-text-primary">{note.author_name}</span>
                                   <span className="text-[10px] text-text-muted">
@@ -344,12 +344,12 @@ export function Cases() {
                             )}
                           </div>
                           <div className="flex gap-2 mt-4">
-                            <input
-                              value={noteText[selectedCase.id] ?? ""}
-                              onChange={(e) => setNoteText((p) => ({ ...p, [selectedCase.id]: e.target.value }))}
-                              placeholder="Add investigation note..."
-                              className="flex-1 bg-elevated text-text-primary text-sm px-4 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted border border-border"
-                            />
+                              <input
+                                value={noteText[selectedCase.id] ?? ""}
+                                onChange={(e) => setNoteText((p) => ({ ...p, [selectedCase.id]: e.target.value }))}
+                                placeholder="Add investigation note..."
+                                className="flex-1 bg-elevated text-text-primary text-sm px-4 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                              />
                             <button
                               onClick={() => addNote(selectedCase.id)}
                               disabled={submittingNote === selectedCase.id}
@@ -448,7 +448,7 @@ function CaseAnalysisPanel({ result }: { result: CaseAnalysisResult }) {
           { label: "Community Hits", value: result.risk_summary.community_hits },
           { label: "Alerts Linked", value: result.risk_summary.alert_count },
         ].map(({ label, value }) => (
-          <div key={label} className="bg-card px-3 py-2 text-center border border-border">
+              <div key={label} className="bg-elevated px-3 py-2 text-center">
             <p className="font-display text-lg text-text-primary">{value}</p>
             <p className="text-[10px] text-text-muted uppercase tracking-wider">{label}</p>
           </div>
@@ -472,11 +472,11 @@ function CaseAnalysisPanel({ result }: { result: CaseAnalysisResult }) {
       {result.ml_signals?.length ? (
         <div>
           <p className="text-[10px] text-text-muted uppercase tracking-widest mb-2">ML Model Signals</p>
-          <div className="flex flex-wrap gap-1">
-            {result.ml_signals.map((sig, i) => (
-              <span key={i} className="text-[10px] px-2 py-0.5 bg-card text-text-muted font-medium border border-border">{sig}</span>
-            ))}
-          </div>
+              <div className="flex flex-wrap gap-1">
+                {result.ml_signals.map((sig, i) => (
+                  <span key={i} className="text-[10px] px-2 py-0.5 bg-elevated text-text-muted font-medium">{sig}</span>
+                ))}
+              </div>
         </div>
       ) : null}
 
@@ -504,7 +504,7 @@ function CaseAnalysisPanel({ result }: { result: CaseAnalysisResult }) {
           {showSar ? "Hide" : "Show"} SAR Draft {">"}
         </button>
         {showSar && (
-          <pre className="mt-2 bg-card text-text-secondary text-[11px] px-3 py-3 leading-relaxed whitespace-pre-wrap font-mono border border-border">
+          <pre className="mt-2 bg-elevated text-text-secondary text-[11px] px-3 py-3 leading-relaxed whitespace-pre-wrap font-mono">
             {result.sar_draft}
           </pre>
         )}

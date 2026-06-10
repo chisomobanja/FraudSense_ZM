@@ -109,23 +109,23 @@ export function Entities() {
                 key={t}
                 onClick={() => setTypeFilter(t)}
                 className={clsx(
-                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
-                  typeFilter === t ? "bg-fraud text-white border-fraud" : "bg-card text-text-muted border-border hover:text-text-primary"
+                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                  typeFilter === t ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
                 )}
               >
                 {t ? TYPE_LABELS[t] : "All"}
               </button>
             ))}
           </div>
-          <button
-            onClick={() => setFlaggedOnly((p) => !p)}
-            className={clsx(
-              "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
-              flaggedOnly ? "bg-warning text-black border-warning" : "bg-card text-text-muted border-border hover:text-text-primary"
-            )}
-          >
-            <AlertTriangle size={11} /> Flagged Only
-          </button>
+            <button
+              onClick={() => setFlaggedOnly((p) => !p)}
+              className={clsx(
+                "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                flaggedOnly ? "bg-warning text-black" : "bg-elevated text-text-muted hover:text-text-primary"
+              )}
+            >
+              <AlertTriangle size={11} /> Flagged Only
+            </button>
         </div>
 
         {loading ? (
@@ -216,21 +216,21 @@ export function Entities() {
                         <div className="intel-card p-4">
                           <p className="intel-label mb-3">Profile Summary</p>
                           <div className="grid grid-cols-2 gap-3 text-sm">
-                            <div className="bg-elevated border border-border p-3">
+                            <div className="bg-elevated p-3">
                               <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Transactions</p>
                               <p className="text-text-primary font-semibold">{selectedEntity.transaction_count}</p>
                             </div>
-                            <div className="bg-elevated border border-border p-3">
+                            <div className="bg-elevated p-3">
                               <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">First Seen</p>
                               <p className="text-text-primary font-semibold">{formatDistanceToNow(new Date(selectedEntity.first_seen), { addSuffix: true })}</p>
                             </div>
-                            <div className="bg-elevated border border-border p-3">
+                            <div className="bg-elevated p-3">
                               <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Status</p>
                               <p className={clsx("font-semibold", selectedEntity.is_flagged ? "text-fraud" : "text-safe")}>
                                 {selectedEntity.is_flagged ? "Flagged for review" : "Monitoring"}
                               </p>
                             </div>
-                            <div className="bg-elevated border border-border p-3">
+                            <div className="bg-elevated p-3">
                               <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Cluster Signal</p>
                               <p className="text-text-primary font-semibold">
                                 {connectionCount > 5 ? "Dense network" : connectionCount > 1 ? "Emerging links" : "Sparse links"}
@@ -249,7 +249,7 @@ export function Entities() {
                           <div className="intel-divider my-4" />
                           <div className="flex flex-wrap gap-2">
                             {relationTypes.length ? relationTypes.map((relation) => (
-                              <span key={relation} className="text-[10px] px-2 py-1 bg-elevated text-text-muted border border-border uppercase tracking-wider">
+                              <span key={relation} className="text-[10px] px-2 py-1 bg-elevated text-text-muted uppercase tracking-wider">
                                 {relation}
                               </span>
                             )) : (
@@ -267,7 +267,7 @@ export function Entities() {
                           ) : (
                             <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                               {(network?.edges ?? []).length > 0 ? (network?.edges ?? []).map((edge, index) => (
-                                <div key={`${edge.source}-${edge.target}-${index}`} className="bg-elevated border border-border px-3 py-2">
+                                <div key={`${edge.source}-${edge.target}-${index}`} className="bg-elevated px-3 py-2">
                                   <p className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                                     {edge.relation ?? "linked"}
                                   </p>
@@ -284,16 +284,16 @@ export function Entities() {
 
                         <div className="intel-card p-4">
                           <p className="intel-label mb-3">Graph Preview</p>
-                          <div className="bg-elevated border border-border p-4 min-h-[220px] flex flex-col justify-center">
+                          <div className="bg-elevated p-4 min-h-[220px] flex flex-col justify-center">
                             <div className="flex items-center justify-center mb-4">
                               <div className="w-16 h-16 rounded-full border border-fraud/50 bg-fraud/10 flex items-center justify-center text-fraud font-mono text-xs">
                                 focal
                               </div>
                             </div>
                             <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-mono uppercase tracking-wider text-text-muted">
-                              <div className="border border-border p-2 bg-card">{connectionCount} nodes</div>
-                              <div className="border border-border p-2 bg-card">{network?.edges.length ?? 0} edges</div>
-                              <div className="border border-border p-2 bg-card">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
+                              <div className="p-2 bg-elevated">{connectionCount} nodes</div>
+                              <div className="p-2 bg-elevated">{network?.edges.length ?? 0} edges</div>
+                              <div className="p-2 bg-elevated">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
                             </div>
                             <p className="text-[11px] text-text-secondary mt-4 text-center leading-relaxed">
                               This panel is staged for richer graph rendering while already exposing the relationship shape and cluster density.

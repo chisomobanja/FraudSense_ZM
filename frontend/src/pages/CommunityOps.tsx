@@ -117,8 +117,8 @@ export function CommunityOps() {
                       key={status}
                       onClick={() => setStatusFilter(status)}
                       className={clsx(
-                        "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border",
-                        statusFilter === status ? "bg-fraud text-white border-fraud" : "bg-elevated text-text-muted border-border hover:text-text-primary"
+                        "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                        statusFilter === status ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
                       )}
                     >
                       {status}
@@ -239,7 +239,7 @@ export function CommunityOps() {
                                     href={`${BASE}${url}`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex items-center justify-between gap-3 bg-elevated border border-border px-3 py-2 text-xs text-info hover:text-text-primary"
+                                    className="flex items-center justify-between gap-3 bg-elevated px-3 py-2 text-xs text-info hover:text-text-primary"
                                   >
                                     <span className="truncate">View uploaded evidence</span>
                                     <ExternalLink size={12} />
@@ -254,15 +254,15 @@ export function CommunityOps() {
                           <div className="intel-card p-4">
                             <p className="intel-label mb-3">Submission Metadata</p>
                             <div className="space-y-2 text-sm">
-                              <div className="flex items-center justify-between gap-3 bg-elevated border border-border px-3 py-2">
+                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
                                 <span className="text-text-muted">Reporter Email</span>
                                 <span className="text-text-primary">{selectedReport.reporter_email ?? "Not provided"}</span>
                               </div>
-                              <div className="flex items-center justify-between gap-3 bg-elevated border border-border px-3 py-2">
+                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
                                 <span className="text-text-muted">Created</span>
                                 <span className="text-text-primary">{new Date(selectedReport.created_at).toLocaleString()}</span>
                               </div>
-                              <div className="flex items-center justify-between gap-3 bg-elevated border border-border px-3 py-2">
+                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
                                 <span className="text-text-muted">Votes</span>
                                 <span className="text-text-primary">{selectedReport.upvotes}</span>
                               </div>

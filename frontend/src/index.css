@@ -12,12 +12,61 @@ html, body, #root {
   padding: 0;
 }
 
+:root {
+  --bg-black: #0A0A0A;
+  --bg-surface: #111111;
+  --bg-elevated: #1A1A1A;
+  --bg-card: transparent;
+  --text-primary: #F5F5F5;
+  --text-secondary: #888888;
+  --text-muted: #555555;
+  --border-color: #222222;
+  --border-subtle: #1C1C1C;
+  --fraud: #E8192C;
+  --safe: #00CC6A;
+  --warning: #FFB300;
+  --info: #1565C0;
+}
+
+.dark {
+  --bg-black: #0A0A0A;
+  --bg-surface: #111111;
+  --bg-elevated: #1A1A1A;
+  --bg-card: transparent;
+  --text-primary: #F5F5F5;
+  --text-secondary: #888888;
+  --text-muted: #555555;
+  --border-color: #222222;
+  --border-subtle: #1C1C1C;
+  --fraud: #E8192C;
+  --safe: #00CC6A;
+  --warning: #FFB300;
+  --info: #1565C0;
+}
+
+.light {
+  --bg-black: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F5F5F5;
+  --bg-card: transparent;
+  --text-primary: #1A1A1A;
+  --text-secondary: #666666;
+  --text-muted: #999999;
+  --border-color: #E0E0E0;
+  --border-subtle: #EEEEEE;
+  --fraud: #E8192C;
+  --safe: #008744;
+  --warning: #CC8800;
+  --info: #1565C0;
+}
+
 body {
-  background-color: #0A0A0A;
-  color: #F5F5F5;
+  background-color: var(--bg-black);
+  color: var(--text-primary);
   font-family: "Montserrat", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .font-display {
@@ -31,26 +80,26 @@ body {
   height: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: #0A0A0A;
+  background: var(--bg-black);
 }
 ::-webkit-scrollbar-thumb {
-  background: #333;
+  background: var(--border-color);
   border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: var(--text-muted);
 }
 
 /* Risk level colors */
-.risk-critical { color: #E8192C; }
+.risk-critical { color: var(--fraud); }
 .risk-high { color: #FF5722; }
-.risk-medium { color: #FFB300; }
-.risk-low { color: #00CC6A; }
+.risk-medium { color: var(--warning); }
+.risk-low { color: var(--safe); }
 
-.bg-risk-critical { background-color: #E8192C; }
+.bg-risk-critical { background-color: var(--fraud); }
 .bg-risk-high { background-color: #FF5722; }
-.bg-risk-medium { background-color: #FFB300; }
-.bg-risk-low { background-color: #00CC6A; }
+.bg-risk-medium { background-color: var(--warning); }
+.bg-risk-low { background-color: var(--safe); }
 
 /* Pulse animation for live indicator */
 @keyframes pulse-dot {
@@ -74,4 +123,9 @@ body {
 .number-display {
   font-family: "Anton", sans-serif;
   font-variant-numeric: tabular-nums;
+}
+
+/* Reduced borders utility */
+.border-minimal {
+  border-color: var(--border-subtle);
 }

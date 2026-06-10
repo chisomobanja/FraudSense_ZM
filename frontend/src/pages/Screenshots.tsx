@@ -116,7 +116,7 @@ export function Screenshots() {
       <Header title="Screenshot Intelligence" subtitle="Confirm OCR extractions and label real-world fraud samples" />
 
       {/* Stats Bar */}
-      <div className="grid grid-cols-4 gap-px bg-elevated border-b border-elevated mb-6">
+      <div className="grid grid-cols-4 gap-px bg-elevated mb-6">
         <StatCard label="Review Queue" value={stats?.pending ?? 0} icon={History} />
         <StatCard label="Annotated Samples" value={stats?.annotated ?? 0} icon={Database} color="text-safe" />
         <StatCard label="Next Retrain In" value={stats?.next_retrain_in ?? 0} icon={TrendingUp} sub={`Every ${stats?.retrain_every_n ?? 10}`} />
@@ -125,7 +125,7 @@ export function Screenshots() {
 
       <div className="flex flex-1 overflow-hidden gap-6 px-6 pb-6">
         {/* List */}
-        <div className="w-80 flex flex-col bg-card overflow-hidden">
+        <div className="w-80 flex flex-col bg-surface overflow-hidden">
           <div className="p-4 border-b border-elevated flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Pending Review</span>
             <span className="bg-elevated px-2 py-0.5 text-[10px] text-text-primary font-bold">{samples.length}</span>
@@ -174,8 +174,8 @@ export function Screenshots() {
               </div>
 
               {/* Annotation Form */}
-              <div className="w-96 bg-card flex flex-col border-l border-elevated">
-                <div className="p-4 border-b border-elevated bg-elevated/20">
+              <div className="w-96 bg-surface flex flex-col border-l border-elevated">
+                <div className="p-4 bg-elevated/20">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-text-primary flex items-center gap-2">
                     <Info size={14} className="text-fraud" /> Field Verification
                   </h3>
@@ -260,7 +260,7 @@ export function Screenshots() {
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center bg-card">
+            <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
                 <Camera size={48} className="text-elevated mx-auto mb-4" />
                 <p className="text-text-muted text-sm">Select a screenshot to begin annotation</p>
@@ -275,7 +275,7 @@ export function Screenshots() {
 
 function StatCard({ label, value, icon: Icon, color = "text-text-primary", sub }: any) {
   return (
-    <div className="bg-card p-4">
+    <div className="p-4">
       <div className="flex items-center justify-between mb-1">
         <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">{label}</span>
         <Icon size={14} className="text-text-muted" />

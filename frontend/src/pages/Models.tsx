@@ -128,7 +128,7 @@ export function Models() {
       ) : (
         <div className="px-6">
           {/* Compact Model Status Strip — single card with inline items */}
-          <div className="bg-card mb-6">
+          <div className="bg-elevated mb-6">
             <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-elevated">
               {modelStatus.map((m) => (
                 <div key={m.name} className="px-5 py-4 flex items-center gap-4">
@@ -155,7 +155,7 @@ export function Models() {
           </div>
 
           {/* Combined: Classifier Performance + Training & Scalability — single card */}
-          <div className="bg-card p-6 border border-elevated mb-6">
+          <div className="mb-6">
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {/* Classifier Performance */}
               <div>
@@ -231,7 +231,7 @@ export function Models() {
           </div>
 
           {/* Combined: Feature Importance + Version History — single card */}
-          <div className="bg-card p-6 border border-elevated">
+          <div>
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               {/* Feature Importance */}
               <div>

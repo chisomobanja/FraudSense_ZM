@@ -1,6 +1,7 @@
 import { useState, useEffect, ReactNode } from "react";
 import { wsService } from "../../services/websocket";
-import { Wifi, WifiOff } from "lucide-react";
+import { Wifi, WifiOff, Sun, Moon } from "lucide-react";
+import { useTheme } from "../../context/ThemeContext";
 
 interface HeaderProps {
   title: string;
@@ -11,6 +12,7 @@ interface HeaderProps {
 export function Header({ title, subtitle, action }: HeaderProps) {
   const [wsConnected, setWsConnected] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -43,6 +45,14 @@ export function Header({ title, subtitle, action }: HeaderProps) {
           <span>{wsConnected ? "LIVE" : "OFFLINE"}</span>
           {wsConnected && <span className="w-1.5 h-1.5 rounded-full bg-safe pulse-dot" />}
         </div>
+
+        <button
+          onClick={toggleTheme}
+          className="p-1.5 text-text-secondary hover:text-text-primary transition-colors"
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
       </div>
     </div>
   );

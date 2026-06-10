@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
@@ -11,7 +12,7 @@ export default {
         black: "#0A0A0A",
         surface: "#111111",
         elevated: "#1A1A1A",
-        card: "#161616",
+        card: "transparent",
         fraud: "#E8192C",
         safe: "#00CC6A",
         warning: "#FFB300",
