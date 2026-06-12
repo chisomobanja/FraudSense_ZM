@@ -256,8 +256,8 @@ export function Community() {
       </header>
 
       {/* ── Hero ────────────────────────────────────────────────── */}
-      <section className="bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-20">
+      <section className="bg-surface min-h-[calc(100vh-64px)] flex items-center">
+        <div className="max-w-6xl mx-auto px-6 py-16 w-full">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-4">
             Fraud Intelligence Platform
           </p>
@@ -286,8 +286,8 @@ export function Community() {
       </section>
 
       {/* ── Platform Overview ──────────────────────────────────── */}
-      <section id="platform">
-        <div className="max-w-6xl mx-auto px-6 py-16">
+      <section id="platform" className="border-t border-border">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">What We Build</p>
           <h2 className="font-display text-3xl text-text-primary mb-10">
             One platform. Three layers of protection.
@@ -328,8 +328,8 @@ export function Community() {
       </section>
 
       {/* ── Who We Serve ───────────────────────────────────────── */}
-      <section id="solutions" className="bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-16">
+      <section id="solutions" className="bg-surface border-t border-border">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Solutions</p>
           <h2 className="font-display text-3xl text-text-primary mb-10">Built for every institution handling money</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
@@ -351,8 +351,8 @@ export function Community() {
 
       {/* Community Stats bar */}
       {stats && (
-        <div className="bg-elevated">
-          <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap gap-10">
+        <div className="bg-elevated border-t border-border">
+          <div className="max-w-6xl mx-auto px-6 py-12 flex flex-wrap gap-10">
             <div>
               <p className="font-display text-2xl text-text-primary">{stats.total_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Community Submissions</p>
@@ -374,8 +374,8 @@ export function Community() {
       )}
 
       {/* Free Lookup Tool (SEO anchor) */}
-      <section id="lookup" className="bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-14">
+      <section id="lookup" className="bg-surface border-t border-border">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Free Community Tool</p>
           <h2 className="font-display text-3xl text-text-primary mb-3 leading-tight">
             Check Any Zambia Phone Number for Fraud
@@ -519,8 +519,8 @@ export function Community() {
       )}
 
       {/* ── Submit Report ───────────────────────────────────────── */}
-      <section id="submit">
-        <div className="max-w-6xl mx-auto px-6 py-12">
+      <section id="submit" className="border-t border-border">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <div className="flex items-center justify-between mb-6">
             <div>
               <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-1">Community Reporting</p>
@@ -669,8 +669,8 @@ export function Community() {
       </section>
 
       {/* ── Business API ────────────────────────────────────────── */}
-      <section id="api" className="bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-16">
+      <section id="api" className="bg-surface border-t border-border">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">For Businesses</p>
           <h2 className="font-display text-3xl text-text-primary mb-3">Integrate fraud intelligence via API</h2>
           <p className="text-text-secondary text-base mb-12 max-w-2xl">
@@ -807,7 +807,7 @@ export function Community() {
 
       {/* Footer */}
       <footer className="border-t border-border bg-surface">
-        <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="max-w-6xl mx-auto px-6 py-12">
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
