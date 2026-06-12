@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertTriangle, Search, Upload, Code,
+  AlertTriangle, Search, Upload, Code, ArrowRight,
 } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 
-const BASE = import.meta.env.VITE_API_URL || "";
-const api = axios.create({ baseURL: `${BASE}/api/v1` });
+const api = axios.create({ baseURL: `${import.meta.env.VITE_API_URL || ""}/api/v1` });
 
 interface Stats {
   total_reports: number;
@@ -16,38 +15,21 @@ interface Stats {
   unique_numbers_reported: number;
 }
 
-const tools = [
-  {
-    icon: <Search size={22} className="text-fraud" />,
-    title: "Check a Number",
-    description: "Search our verified database of scam phone numbers reported across Zambia. Free, no account required.",
-    link: "/community/lookup",
-    cta: "Lookup a Number \u2192",
-  },
-  {
-    icon: <Upload size={22} className="text-fraud" />,
-    title: "Report a Scam",
-    description: "Help protect others by submitting scam phone numbers. All reports are reviewed before publication.",
-    link: "/community/report",
-    cta: "Submit a Report \u2192",
-  },
-  {
-    icon: <Code size={22} className="text-fraud" />,
-    title: "API Access",
-    description: "Integrate real-time fraud intelligence into your platform. From free tier to enterprise.",
-    link: "/community/api",
-    cta: "View Plans \u2192",
-  },
-];
-
 export function Community() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [query, setQuery] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
     api.get("/community/stats").then((r) => setStats(r.data)).catch(() => {});
   }, []);
+
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!query.trim()) return;
+    navigate(`/community/lookup?number=${encodeURIComponent(query.trim())}`);
+  }
 
   return (
     <div className="min-h-screen bg-black text-text-primary font-sans">
@@ -67,7 +49,7 @@ export function Community() {
                 onClick={() => navigate("/")}
                 className="px-4 py-2 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
               >
-                Go to Platform \u2192
+                Go to Platform &rarr;
               </button>
             ) : (
               <div className="flex items-center gap-2">
@@ -89,51 +71,58 @@ export function Community() {
         </div>
       </header>
 
-      <section className="bg-surface min-h-[calc(100vh-64px)] flex items-center">
-        <div className="max-w-6xl mx-auto px-6 py-16 w-full">
-          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-4">
-            Fraud Intelligence Platform
+      <section className="bg-surface">
+        <div className="max-w-4xl mx-auto px-6 pt-20 pb-16 text-center">
+          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-5">
+            Zambia's Fraud Intelligence Platform
           </p>
-          <h1 className="font-display text-5xl text-text-primary mb-5 leading-tight max-w-3xl">
-            Protecting African Finance<br />from Fraud - in Real Time
+          <h1 className="font-display text-5xl text-text-primary mb-4 leading-tight">
+            Check any phone number.<br />See if it's been reported.
           </h1>
-          <p className="text-text-secondary text-lg mb-10 max-w-2xl leading-relaxed">
-            FraudSense gives banks, fintechs, and mobile money operators real-time fraud detection,
-            sub-second ML scoring, and a community intelligence database - built for African financial markets.
+          <p className="text-text-secondary text-lg mb-10 max-w-xl mx-auto leading-relaxed">
+            FraudSense ZM tracks phone numbers reported for scams across Zambia.
+            Search our community database below &mdash; no account needed.
           </p>
-          <div className="flex flex-wrap gap-3">
+
+          <form onSubmit={handleSearch} className="flex gap-3 max-w-xl mx-auto">
+            <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
+              <Search size={16} className="text-text-muted ml-4 shrink-0" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="+260 97X XXX XXX"
+                className="flex-1 bg-transparent px-3 py-3.5 text-text-primary placeholder-text-muted outline-none text-sm"
+              />
+            </div>
             <button
-              onClick={() => navigate("/login")}
-              className="px-6 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
+              type="submit"
+              className="px-7 py-3.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors flex items-center gap-2"
             >
-              Request a Demo
+              Check <ArrowRight size={14} />
             </button>
-            <a
-              href="/community/lookup"
-              className="px-6 py-3 text-text-secondary text-sm font-medium hover:text-text-primary transition-colors"
-            >
-              Try Free Lookup
-            </a>
-          </div>
+          </form>
+          <p className="text-text-muted text-xs mt-4">
+            Try it &mdash; type any Zambian phone number above
+          </p>
         </div>
       </section>
 
       {stats && (
         <div className="bg-elevated border-t border-border">
-          <div className="max-w-6xl mx-auto px-6 py-12 flex flex-wrap gap-10">
-            <div>
+          <div className="max-w-6xl mx-auto px-6 py-12 flex flex-wrap justify-center gap-10">
+            <div className="text-center">
               <p className="font-display text-2xl text-text-primary">{stats.total_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Community Submissions</p>
             </div>
-            <div>
+            <div className="text-center">
               <p className="font-display text-2xl text-safe">{stats.verified_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Verified Reports</p>
             </div>
-            <div>
+            <div className="text-center">
               <p className="font-display text-2xl text-text-primary">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Unique Numbers Flagged</p>
             </div>
-            <div>
+            <div className="text-center">
               <p className="font-display text-2xl text-text-primary">{stats.pending_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Pending Review</p>
             </div>
@@ -143,23 +132,37 @@ export function Community() {
 
       <section className="border-t border-border">
         <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Community Tools</p>
-          <h2 className="font-display text-3xl text-text-primary mb-10">
-            Everything you need to fight fraud together
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {tools.map((tool) => (
-              <a
-                key={tool.title}
-                href={tool.link}
-                className="block bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
-              >
-                <div className="mb-5">{tool.icon}</div>
-                <h3 className="font-display text-xl text-text-primary mb-3">{tool.title}</h3>
-                <p className="text-text-secondary text-sm leading-relaxed mb-6">{tool.description}</p>
-                <span className="text-fraud text-sm font-bold">{tool.cta}</span>
-              </a>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+            <a
+              href="/community/report"
+              className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
+            >
+              <div className="shrink-0 mt-1">
+                <Upload size={20} className="text-fraud" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg text-text-primary mb-2">Report a Scam Number</h3>
+                <p className="text-text-secondary text-sm leading-relaxed mb-3">
+                  Someone called or texted you with a scam? Submit the number so others can see it too.
+                </p>
+                <span className="text-fraud text-sm font-medium">Submit a report &rarr;</span>
+              </div>
+            </a>
+            <a
+              href="/community/api"
+              className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
+            >
+              <div className="shrink-0 mt-1">
+                <Code size={20} className="text-fraud" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg text-text-primary mb-2">API &amp; Integrations</h3>
+                <p className="text-text-secondary text-sm leading-relaxed mb-3">
+                  Integrate real-time fraud lookup into your app, KYC flow, or lending platform.
+                </p>
+                <span className="text-fraud text-sm font-medium">View plans &rarr;</span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -172,7 +175,7 @@ export function Community() {
                 <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
               </div>
               <p className="text-text-muted text-xs max-w-xs leading-relaxed">
-                AI-powered fraud intelligence built for African financial markets. Zambia-based. Regionally focused.
+                A community-driven fraud intelligence platform built for Zambia and the region.
               </p>
             </div>
             <div className="flex gap-10 text-xs">

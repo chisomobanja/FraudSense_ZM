@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search, AlertTriangle, CheckCircle,
   ChevronDown, ChevronUp, ExternalLink,
@@ -65,11 +65,23 @@ function CategoryLabel({ cat }: { cat: string }) {
 
 export function CommunityLookup() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get("number") || "");
   const [result, setResult] = useState<LookupResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
+
+  useEffect(() => {
+    const number = searchParams.get("number");
+    if (number) {
+      setLoading(true);
+      api.get(`/community/lookup/${encodeURIComponent(number)}`)
+        .then((r) => setResult(r.data))
+        .catch(() => setError("Lookup failed. Please try again."))
+        .finally(() => setLoading(false));
+    }
+  }, []);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
