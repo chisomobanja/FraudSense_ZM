@@ -71,68 +71,75 @@ export function Community() {
         </div>
       </header>
 
-      <section className="bg-surface">
-        <div className="max-w-4xl mx-auto px-6 pt-20 pb-16 text-center">
-          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-5">
-            Zambia's Fraud Intelligence Platform
-          </p>
-          <h1 className="font-display text-5xl text-text-primary mb-4 leading-tight">
-            Check any phone number.<br />See if it's been reported.
-          </h1>
-          <p className="text-text-secondary text-lg mb-10 max-w-xl mx-auto leading-relaxed">
-            FraudSense ZM tracks phone numbers reported for scams across Zambia.
-            Search our community database below &mdash; no account needed.
-          </p>
+      <section className="bg-surface border-b border-border">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="py-20">
+            <div className="max-w-xl">
+              <h1 className="font-display text-5xl text-text-primary mb-4 leading-tight">
+                Check any phone number.<br />See if it's been reported.
+              </h1>
+              <p className="text-text-secondary text-lg mb-10 max-w-lg leading-relaxed">
+                FraudSense ZM tracks phone numbers reported for scams across Zambia.
+                Search our community database below &mdash; no account needed.
+              </p>
 
-          <form onSubmit={handleSearch} className="flex gap-3 max-w-xl mx-auto">
-            <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
-              <Search size={16} className="text-text-muted ml-4 shrink-0" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="+260 97X XXX XXX"
-                className="flex-1 bg-transparent px-3 py-3.5 text-text-primary placeholder-text-muted outline-none text-sm"
-              />
+              <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
+                <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
+                  <Search size={16} className="text-text-muted ml-4 shrink-0" />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="+260 97X XXX XXX"
+                    className="flex-1 bg-transparent px-3 py-3.5 text-text-primary placeholder-text-muted outline-none text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-7 py-3.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors flex items-center gap-2"
+                >
+                  Check <ArrowRight size={14} />
+                </button>
+              </form>
+              <p className="text-text-muted text-xs mt-4">
+                Try it &mdash; type any Zambian phone number above
+              </p>
             </div>
-            <button
-              type="submit"
-              className="px-7 py-3.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors flex items-center gap-2"
-            >
-              Check <ArrowRight size={14} />
-            </button>
-          </form>
-          <p className="text-text-muted text-xs mt-4">
-            Try it &mdash; type any Zambian phone number above
-          </p>
+          </div>
         </div>
       </section>
 
       {stats && (
-        <div className="bg-elevated border-t border-border">
-          <div className="max-w-6xl mx-auto px-6 py-12 flex flex-wrap justify-center gap-10">
-            <div className="text-center">
-              <p className="font-display text-2xl text-text-primary">{stats.total_reports.toLocaleString()}</p>
-              <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Community Submissions</p>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-2xl text-safe">{stats.verified_reports.toLocaleString()}</p>
-              <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Verified Reports</p>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-2xl text-text-primary">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
-              <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Unique Numbers Flagged</p>
-            </div>
-            <div className="text-center">
-              <p className="font-display text-2xl text-text-primary">{stats.pending_reports.toLocaleString()}</p>
-              <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Pending Review</p>
+        <div className="border-b border-border">
+          <div className="max-w-6xl mx-auto px-6 py-12">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+              <div>
+                <p className="font-display text-2xl text-text-primary">{stats.total_reports.toLocaleString()}</p>
+                <p className="text-text-muted text-xs uppercase tracking-wider mt-1">Community Submissions</p>
+              </div>
+              <div>
+                <p className="font-display text-2xl text-safe">{stats.verified_reports.toLocaleString()}</p>
+                <p className="text-text-muted text-xs uppercase tracking-wider mt-1">Verified Reports</p>
+              </div>
+              <div>
+                <p className="font-display text-2xl text-text-primary">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
+                <p className="text-text-muted text-xs uppercase tracking-wider mt-1">Unique Numbers Flagged</p>
+              </div>
+              <div>
+                <p className="font-display text-2xl text-text-primary">{stats.pending_reports.toLocaleString()}</p>
+                <p className="text-text-muted text-xs uppercase tracking-wider mt-1">Pending Review</p>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      <section className="border-t border-border">
+      <section>
         <div className="max-w-6xl mx-auto px-6 py-20">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-2">Tools</p>
+          <h2 className="font-display text-3xl text-text-primary mb-12">
+            More ways to fight fraud
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <a
               href="/community/report"
               className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
