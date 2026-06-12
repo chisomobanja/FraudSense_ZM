@@ -3,11 +3,11 @@ import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { AlertTriangle, ArrowLeftRight, Bell, FolderOpen, TrendingUp, Activity } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Bell, FolderOpen, TrendingUp, Activity, Search } from "lucide-react";
 import { Header } from "../components/Layout/Header";
 import { RiskBadge } from "../components/Common/RiskBadge";
 import { PageLoader } from "../components/Common/Spinner";
-import { dashboardApi } from "../services/api";
+import { dashboardApi, communityApi } from "../services/api";
 import { wsService } from "../services/websocket";
 import { DashboardOverview, FraudTrendPoint, LiveTransaction, RiskLevel } from "../types";
 import { formatDistanceToNow } from "date-fns";
@@ -15,8 +15,17 @@ import { formatDistanceToNow } from "date-fns";
 const CUSTOM_TOOLTIP_STYLE = {
   contentStyle: { background: "#161616", border: "1px solid #222", borderRadius: 0 },
   labelStyle: { color: "#888", fontSize: 11 },
-  itemStyle: { color: "#F5F5F5", fontSize: 12 },
+  itemStyle: { color: "#1A1A1A", fontSize: 12 },
 };
+
+interface LookupResult {
+  phone_number: string;
+  report_count: number;
+  verified_count: number;
+  confidence_score: number;
+  risk_level: "clean" | "low" | "medium" | "high";
+  categories: string[];
+}
 
 export function Dashboard() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
@@ -26,6 +35,10 @@ export function Dashboard() {
   const [recentActivity, setRecentActivity] = useState<Record<string, unknown>[]>([]);
   const [liveLog, setLiveLog] = useState<LiveTransaction["data"][]>([]);
   const [loading, setLoading] = useState(true);
+  const [lookupQuery, setLookupQuery] = useState("");
+  const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
 
   const fetchAll = useCallback(async () => {
     try {
@@ -66,6 +79,22 @@ export function Dashboard() {
     };
   }, [fetchAll]);
 
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupQuery.trim()) return;
+    setLookupLoading(true);
+    setLookupError("");
+    setLookupResult(null);
+    try {
+      const r = await communityApi.lookup(lookupQuery.trim());
+      setLookupResult(r.data);
+    } catch {
+      setLookupError("Lookup failed. Please try again.");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
   if (loading) return <PageLoader />;
 
   const kpis = [
@@ -81,6 +110,84 @@ export function Dashboard() {
         title="Dashboard"
         subtitle="Real-time fraud intelligence overview"
       />
+
+      {/* Free Lookup - Prominent */}
+      <section className="mb-6">
+        <div className="bg-surface p-6 rounded-md border border-border">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-8 h-8 flex items-center justify-center bg-fraud/10">
+              <Search size={18} className="text-fraud" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg text-text-primary">Free Community Lookup</h2>
+              <p className="text-text-secondary text-sm mt-0.5">Check any Zambia phone number against our fraud database - no account required</p>
+            </div>
+          </div>
+          <form onSubmit={handleLookup} className="flex gap-3 max-w-2xl">
+            <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
+              <Search size={16} className="text-text-muted ml-4 shrink-0" />
+              <input
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                placeholder="+260 97X XXX XXX"
+                className="flex-1 bg-transparent px-3 py-3 text-text-primary placeholder-text-muted outline-none text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={lookupLoading}
+              className="px-6 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors disabled:opacity-50"
+            >
+              {lookupLoading ? "Searching..." : "Lookup"}
+            </button>
+          </form>
+          {lookupError && <p className="text-fraud text-sm mt-3">{lookupError}</p>}
+          {lookupResult && (
+            <div className="mt-4 p-4 bg-elevated border border-border">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <p className="text-text-muted text-xs uppercase tracking-wider mb-1">Results for</p>
+                  <p className="font-display text-xl text-text-primary">{lookupResult.phone_number}</p>
+                </div>
+                {lookupResult.risk_level !== "clean" && <RiskBadge level={lookupResult.risk_level as "low" | "medium" | "high" | "critical"} />}
+              </div>
+              <div className="grid grid-cols-4 gap-4 mb-3">
+                <div>
+                  <p className="font-display text-lg text-text-primary">{lookupResult.report_count}</p>
+                  <p className="text-text-muted text-xs">Reports</p>
+                </div>
+                <div>
+                  <p className="font-display text-lg text-safe">{lookupResult.verified_count}</p>
+                  <p className="text-text-muted text-xs">Verified</p>
+                </div>
+                <div>
+                  <p className="font-display text-lg text-text-primary">{(lookupResult.confidence_score * 100).toFixed(0)}%</p>
+                  <p className="text-text-muted text-xs">Confidence</p>
+                </div>
+                <div>
+                  <p className="font-display text-lg text-text-primary">{lookupResult.categories.length}</p>
+                  <p className="text-text-muted text-xs">Categories</p>
+                </div>
+              </div>
+              {lookupResult.categories.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {lookupResult.categories.map((c) => (
+                    <span key={c} className="inline-block px-2 py-0.5 text-[11px] font-medium bg-elevated text-text-secondary border border-border">
+                      {c.replace(/_/g, " ")}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {lookupResult.report_count === 0 && (
+                <div className="flex items-center gap-2 py-2 text-safe">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                  <p className="text-sm">No reports found. This number appears clean.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* KPI Strip */}
       <div className="mb-6">

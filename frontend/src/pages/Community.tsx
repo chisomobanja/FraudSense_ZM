@@ -219,15 +219,15 @@ export function Community() {
       <header className="bg-surface sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="font-display text-white text-xl tracking-wide">
+            <span className="font-display text-text-primary text-xl tracking-wide">
               FRAUDSENSE<span className="text-fraud"> ZM</span>
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
-            <a href="#platform" className="text-sm text-text-secondary hover:text-white transition-colors">Platform</a>
-            <a href="#solutions" className="text-sm text-text-secondary hover:text-white transition-colors">Solutions</a>
-            <a href="#lookup" className="text-sm text-text-secondary hover:text-white transition-colors">Free Lookup</a>
-            <a href="#api" className="text-sm text-text-secondary hover:text-white transition-colors">API</a>
+            <a href="#platform" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Platform</a>
+            <a href="#solutions" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Solutions</a>
+            <a href="#lookup" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Free Lookup</a>
+            <a href="#api" className="text-sm text-text-secondary hover:text-text-primary transition-colors">API</a>
             {user ? (
               <button
                 onClick={() => navigate("/")}
@@ -239,7 +239,7 @@ export function Community() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => navigate("/login")}
-                  className="px-4 py-2 text-text-secondary text-sm font-medium hover:text-white transition-colors"
+                  className="px-4 py-2 text-text-secondary text-sm font-medium hover:text-text-primary transition-colors"
                 >
                   Sign In
                 </button>
@@ -261,7 +261,7 @@ export function Community() {
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-4">
             Fraud Intelligence Platform
           </p>
-          <h1 className="font-display text-5xl text-white mb-5 leading-tight max-w-3xl">
+          <h1 className="font-display text-5xl text-text-primary mb-5 leading-tight max-w-3xl">
             Protecting African Finance<br />from Fraud - in Real Time
           </h1>
           <p className="text-text-secondary text-lg mb-10 max-w-2xl leading-relaxed">
@@ -277,7 +277,7 @@ export function Community() {
             </button>
             <a
               href="#lookup"
-              className="px-6 py-3 text-text-secondary text-sm font-medium hover:text-white transition-colors"
+              className="px-6 py-3 text-text-secondary text-sm font-medium hover:text-text-primary transition-colors"
             >
               Try Free Lookup
             </a>
@@ -289,10 +289,10 @@ export function Community() {
       <section id="platform">
         <div className="max-w-6xl mx-auto px-6 py-16">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">What We Build</p>
-          <h2 className="font-display text-3xl text-white mb-10">
+          <h2 className="font-display text-3xl text-text-primary mb-10">
             One platform. Three layers of protection.
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-elevated">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
               {
                 icon: <Zap size={20} className="text-fraud" />,
@@ -316,9 +316,9 @@ export function Community() {
                 tag: "For developers",
               },
             ].map((item) => (
-              <div key={item.title} className="bg-surface p-7">
+              <div key={item.title}>
                 <div className="mb-4">{item.icon}</div>
-                <h3 className="font-display text-lg text-white mb-2">{item.title}</h3>
+                <h3 className="font-display text-lg text-text-primary mb-2">{item.title}</h3>
                 <p className="text-text-secondary text-sm leading-relaxed mb-4">{item.description}</p>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted">{item.tag}</span>
               </div>
@@ -331,17 +331,17 @@ export function Community() {
       <section id="solutions" className="bg-surface">
         <div className="max-w-6xl mx-auto px-6 py-16">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Solutions</p>
-          <h2 className="font-display text-3xl text-white mb-10">Built for every institution handling money</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <h2 className="font-display text-3xl text-text-primary mb-10">Built for every institution handling money</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
               { icon: <Building2 size={22} className="text-fraud" />, label: "Commercial Banks", desc: "Transaction monitoring, AML signal enrichment, case management." },
               { icon: <Smartphone size={22} className="text-fraud" />, label: "Mobile Money Operators", desc: "Real-time SIM swap detection, velocity controls, mule network mapping." },
               { icon: <CreditCard size={22} className="text-fraud" />, label: "Fintechs & Lenders", desc: "KYC fraud screening, synthetic identity detection, instant risk scores." },
               { icon: <Network size={22} className="text-fraud" />, label: "Payment Processors", desc: "Bulk transaction screening, pattern detection, regulatory reporting." },
             ].map((item) => (
-              <div key={item.label} className="bg-elevated p-5">
+              <div key={item.label}>
                 <div className="mb-3">{item.icon}</div>
-                <p className="font-semibold text-white text-sm mb-2">{item.label}</p>
+                <p className="font-semibold text-text-primary text-sm mb-2">{item.label}</p>
                 <p className="text-text-muted text-xs leading-relaxed">{item.desc}</p>
               </div>
             ))}
@@ -354,7 +354,7 @@ export function Community() {
         <div className="bg-elevated">
           <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap gap-10">
             <div>
-              <p className="font-display text-2xl text-white">{stats.total_reports.toLocaleString()}</p>
+              <p className="font-display text-2xl text-text-primary">{stats.total_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Community Submissions</p>
             </div>
             <div>
@@ -362,11 +362,11 @@ export function Community() {
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Verified Reports</p>
             </div>
             <div>
-              <p className="font-display text-2xl text-white">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
+              <p className="font-display text-2xl text-text-primary">{stats.unique_numbers_reported?.toLocaleString() ?? "-"}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Unique Numbers Flagged</p>
             </div>
             <div>
-              <p className="font-display text-2xl text-white">{stats.pending_reports.toLocaleString()}</p>
+              <p className="font-display text-2xl text-text-primary">{stats.pending_reports.toLocaleString()}</p>
               <p className="text-text-muted text-xs uppercase tracking-wider mt-0.5">Pending Review</p>
             </div>
           </div>
@@ -377,7 +377,7 @@ export function Community() {
       <section id="lookup" className="bg-surface">
         <div className="max-w-6xl mx-auto px-6 py-14">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Free Community Tool</p>
-          <h2 className="font-display text-3xl text-white mb-3 leading-tight">
+          <h2 className="font-display text-3xl text-text-primary mb-3 leading-tight">
             Check Any Zambia Phone Number for Fraud
           </h2>
           <p className="text-text-secondary text-base mb-8 max-w-xl">
@@ -393,7 +393,7 @@ export function Community() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="+260 97X XXX XXX"
-                className="flex-1 bg-transparent px-3 py-3 text-white placeholder-text-muted outline-none text-sm"
+                className="flex-1 bg-transparent px-3 py-3 text-text-primary placeholder-text-muted outline-none text-sm"
               />
             </div>
             <button
@@ -416,14 +416,14 @@ export function Community() {
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-text-muted text-xs uppercase tracking-wider mb-1">Results for</p>
-                <p className="font-display text-2xl text-white">{result.phone_number}</p>
+                <p className="font-display text-2xl text-text-primary">{result.phone_number}</p>
               </div>
               <RiskBadge level={result.risk_level} />
             </div>
 
             <div className="grid grid-cols-4 gap-4 mb-5 py-4">
               <div>
-                <p className="font-display text-xl text-white">{result.report_count}</p>
+                <p className="font-display text-xl text-text-primary">{result.report_count}</p>
                 <p className="text-text-muted text-xs mt-0.5">Reports</p>
               </div>
               <div>
@@ -431,11 +431,11 @@ export function Community() {
                 <p className="text-text-muted text-xs mt-0.5">Verified</p>
               </div>
               <div>
-                <p className="font-display text-xl text-white">{(result.confidence_score * 100).toFixed(0)}%</p>
+                <p className="font-display text-xl text-text-primary">{(result.confidence_score * 100).toFixed(0)}%</p>
                 <p className="text-text-muted text-xs mt-0.5">Confidence</p>
               </div>
               <div>
-                <p className="font-display text-xl text-white">{result.categories.length}</p>
+                <p className="font-display text-xl text-text-primary">{result.categories.length}</p>
                 <p className="text-text-muted text-xs mt-0.5">Categories</p>
               </div>
             </div>
@@ -472,7 +472,7 @@ export function Community() {
                         {report.description.length > 120 && (
                           <button
                             onClick={() => setExpandedReport(expandedReport === report.id ? null : report.id)}
-                            className="text-xs text-text-muted hover:text-white mt-1 flex items-center gap-1"
+                            className="text-xs text-text-muted hover:text-text-primary mt-1 flex items-center gap-1"
                           >
                             {expandedReport === report.id ? <><ChevronUp size={12} /> Less</> : <><ChevronDown size={12} /> More</>}
                           </button>
@@ -524,7 +524,7 @@ export function Community() {
           <div className="flex items-center justify-between mb-6">
             <div>
               <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-1">Community Reporting</p>
-              <h2 className="font-display text-2xl text-white">Report a Scam Number</h2>
+              <h2 className="font-display text-2xl text-text-primary">Report a Scam Number</h2>
               <p className="text-text-secondary text-sm mt-1 max-w-xl">
                 Help protect others by reporting phone numbers used in scams. All submissions are reviewed before being published.
               </p>
@@ -547,7 +547,7 @@ export function Community() {
                     value={form.phone_number}
                     onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
                     placeholder="+260 97X XXX XXX"
-                    className="w-full bg-elevated border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
                 <div>
@@ -555,7 +555,7 @@ export function Community() {
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full bg-elevated border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>{c.label}</option>
@@ -572,7 +572,7 @@ export function Community() {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={4}
                   placeholder="Describe the scam in detail. Include dates, amounts, and how you were contacted."
-                  className="w-full bg-elevated border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors resize-none"
+                  className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors resize-none"
                 />
               </div>
 
@@ -584,7 +584,7 @@ export function Community() {
                     value={form.reporter_email}
                     onChange={(e) => setForm({ ...form, reporter_email: e.target.value })}
                     placeholder="for follow-up only, not published"
-                    className="w-full bg-elevated border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
                 <div>
@@ -621,7 +621,7 @@ export function Community() {
                   Thank you. Your report is under review and will be published once verified. Report ID:{" "}
                   <span className="font-mono text-text-primary">{lastReportId.slice(0, 8)}</span>
                 </p>
-                <button onClick={() => { setSubmitSuccess(false); setShowSubmit(false); }} className="text-xs text-text-muted hover:text-white mt-2">
+                <button onClick={() => { setSubmitSuccess(false); setShowSubmit(false); }} className="text-xs text-text-muted hover:text-text-primary mt-2">
                   Close
                 </button>
               </div>
@@ -645,7 +645,7 @@ export function Community() {
                   <tbody>
                     {recentReports.map((r) => (
                       <tr key={r.id} className="border-b border-border last:border-0 hover:bg-elevated/40 transition-colors">
-                        <td className="px-4 py-3 font-mono text-white text-xs">{r.phone_number}</td>
+                        <td className="px-4 py-3 font-mono text-text-primary text-xs">{r.phone_number}</td>
                         <td className="px-4 py-3">
                           <CategoryLabel cat={r.category} />
                         </td>
@@ -672,23 +672,23 @@ export function Community() {
       <section id="api" className="bg-surface">
         <div className="max-w-6xl mx-auto px-6 py-16">
           <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">For Businesses</p>
-          <h2 className="font-display text-3xl text-white mb-3">Integrate fraud intelligence via API</h2>
+          <h2 className="font-display text-3xl text-text-primary mb-3">Integrate fraud intelligence via API</h2>
           <p className="text-text-secondary text-base mb-12 max-w-2xl">
             Add real-time fraud number lookup to your mobile money app, lending platform, or KYC flow
             with a single API call.
           </p>
 
-          <div className="grid grid-cols-4 gap-4 mb-12">
+          <div className="grid grid-cols-4 gap-8 mb-12">
             {TIERS.map((t) => (
               <div
                 key={t.name}
-                className={`p-5 ${t.highlight ? "bg-fraud/5" : "bg-elevated"}`}
+                className={`p-0 ${t.highlight ? "ring-1 ring-fraud rounded-md p-6" : ""}`}
               >
                 {t.highlight && (
                   <p className="text-fraud text-[10px] font-bold uppercase tracking-widest mb-2">Most Popular</p>
                 )}
-                <p className="font-display text-xl text-white mb-1">{t.name}</p>
-                <p className="font-display text-2xl text-white mb-1">{t.price}</p>
+                <p className="font-display text-xl text-text-primary mb-1">{t.name}</p>
+                <p className="font-display text-2xl text-text-primary mb-1">{t.price}</p>
                 <p className="text-text-muted text-xs mb-4">{t.limit}</p>
                 <ul className="space-y-1.5 mb-5">
                   {t.features.map((f) => (
@@ -703,7 +703,7 @@ export function Community() {
                   className={`w-full py-2 text-sm font-bold transition-colors ${
                     t.highlight
                       ? "bg-fraud text-white hover:bg-fraud/90"
-                      : "text-text-secondary hover:text-white"
+                      : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
                   {t.tier === "enterprise" ? "Contact Us" : "Get API Key"}
@@ -732,7 +732,7 @@ export function Community() {
 
           {showApiForm && !apiKeyResult && (
             <div className="bg-elevated p-6 max-w-lg">
-              <p className="font-display text-lg text-white mb-4">Get your API Key</p>
+              <p className="font-display text-lg text-text-primary mb-4">Get your API Key</p>
               <form onSubmit={handleCreateKey} className="space-y-3">
                 <div>
                   <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Company / App Name *</label>
@@ -741,7 +741,7 @@ export function Community() {
                     value={apiForm.name}
                     onChange={(e) => setApiForm({ ...apiForm, name: e.target.value })}
                     placeholder="e.g. MoMo Shield, KwachaSafe"
-                    className="w-full bg-surface border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
                 <div>
@@ -752,7 +752,7 @@ export function Community() {
                     value={apiForm.email}
                     onChange={(e) => setApiForm({ ...apiForm, email: e.target.value })}
                     placeholder="you@company.com"
-                    className="w-full bg-surface border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
                 <div>
@@ -760,7 +760,7 @@ export function Community() {
                   <select
                     value={apiForm.tier}
                     onChange={(e) => setApiForm({ ...apiForm, tier: e.target.value })}
-                    className="w-full bg-surface border border-border px-3 py-2.5 text-white text-sm outline-none focus:border-fraud transition-colors"
+                    className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   >
                     {TIERS.filter((t) => t.tier !== "enterprise").map((t) => (
                       <option key={t.tier} value={t.tier}>{t.name} - {t.limit}</option>
@@ -775,7 +775,7 @@ export function Community() {
                   >
                     {creatingKey ? "Creating..." : "Generate Key"}
                   </button>
-                  <button type="button" onClick={() => setShowApiForm(false)} className="px-5 py-2.5 text-text-secondary text-sm hover:text-white transition-colors">
+                  <button type="button" onClick={() => setShowApiForm(false)} className="px-5 py-2.5 text-text-secondary text-sm hover:text-text-primary transition-colors">
                     Cancel
                   </button>
                 </div>
@@ -791,14 +791,14 @@ export function Community() {
               </div>
               <p className="text-text-secondary text-sm mb-3">Copy your key now - it will not be shown again.</p>
               <div className="flex items-center gap-2 bg-surface px-3 py-2.5 mb-4">
-                <code className="flex-1 text-xs font-mono text-white break-all">{apiKeyResult.raw_key}</code>
-                <button onClick={() => copyKey(apiKeyResult.raw_key)} className="shrink-0 text-text-muted hover:text-white">
+                <code className="flex-1 text-xs font-mono text-text-primary break-all">{apiKeyResult.raw_key}</code>
+                <button onClick={() => copyKey(apiKeyResult.raw_key)} className="shrink-0 text-text-muted hover:text-text-primary">
                   {keyCopied ? <Check size={14} className="text-safe" /> : <Copy size={14} />}
                 </button>
               </div>
               <p className="text-text-muted text-xs">
-                Plan: <span className="text-white capitalize">{apiKeyResult.tier}</span> | Daily limit:{" "}
-                <span className="text-white">{apiKeyResult.daily_limit.toLocaleString()} lookups</span>
+                Plan: <span className="text-text-primary capitalize">{apiKeyResult.tier}</span> | Daily limit:{" "}
+                <span className="text-text-primary">{apiKeyResult.daily_limit.toLocaleString()} lookups</span>
               </p>
             </div>
           )}
@@ -811,7 +811,7 @@ export function Community() {
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="font-display text-white text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
+                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
               </div>
               <p className="text-text-muted text-xs max-w-xs leading-relaxed">
                 AI-powered fraud intelligence built for African financial markets. Zambia-based. Regionally focused.
@@ -821,16 +821,16 @@ export function Community() {
               <div>
                 <p className="text-text-muted uppercase tracking-widest font-bold mb-2">Platform</p>
                 <div className="space-y-1.5">
-                  <a href="#platform" className="block text-text-secondary hover:text-white transition-colors">Detection Engine</a>
-                  <a href="#lookup" className="block text-text-secondary hover:text-white transition-colors">Community DB</a>
-                  <a href="#api" className="block text-text-secondary hover:text-white transition-colors">Business API</a>
+                  <a href="#platform" className="block text-text-secondary hover:text-text-primary transition-colors">Detection Engine</a>
+                  <a href="#lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Community DB</a>
+                  <a href="#api" className="block text-text-secondary hover:text-text-primary transition-colors">Business API</a>
                 </div>
               </div>
               <div>
                 <p className="text-text-muted uppercase tracking-widest font-bold mb-2">Company</p>
                 <div className="space-y-1.5">
-                  <button onClick={() => navigate("/login")} className="block text-text-secondary hover:text-white transition-colors">Sign In</button>
-                  <a href="#submit" className="block text-text-secondary hover:text-white transition-colors">Report a Scam</a>
+                  <button onClick={() => navigate("/login")} className="block text-text-secondary hover:text-text-primary transition-colors">Sign In</button>
+                  <a href="#submit" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
                 </div>
               </div>
             </div>

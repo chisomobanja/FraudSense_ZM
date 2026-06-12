@@ -93,7 +93,7 @@ export function Research() {
             onClick={() => setActiveCategory(cat)}
             className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
               activeCategory === cat
-                ? "bg-fraud text-white"
+                ? "bg-fraud text-text-primary"
                 : "bg-elevated text-text-muted hover:text-text-primary"
             }`}
           >

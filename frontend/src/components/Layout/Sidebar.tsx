@@ -40,7 +40,7 @@ export function Sidebar() {
       <div className="px-5 py-6">
         <div className="flex items-center gap-2.5">
           <div>
-            <span className="font-display text-white text-lg tracking-wide">FRAUDSENSE</span>
+            <span className="font-display text-text-primary text-lg tracking-wide">FRAUDSENSE</span>
             <span className="font-display text-fraud text-lg tracking-wide"> ZM</span>
           </div>
         </div>

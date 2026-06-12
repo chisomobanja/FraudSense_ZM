@@ -21,7 +21,7 @@ export function StatCard({ label, value, icon: Icon, accent, sub, className }: S
           {value}
         </p>
         {Icon && (
-          <Icon size={16} style={{ color: accent ?? "#888" }} />
+          <Icon size={16} style={{ color: accent ?? "#4B5563" }} />
         )}
       </div>
       {sub && <p className="text-text-muted text-xs mt-1">{sub}</p>}

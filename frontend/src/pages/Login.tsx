@@ -33,13 +33,13 @@ export function Login() {
       <div className="hidden lg:flex w-1/2 bg-surface flex-col justify-between p-12">
         <div className="flex items-center gap-3">
           <div>
-            <span className="font-display text-white text-2xl">FRAUDSENSE</span>
+            <span className="font-display text-text-primary text-2xl">FRAUDSENSE</span>
             <span className="font-display text-fraud text-2xl"> ZM</span>
           </div>
         </div>
 
         <div>
-          <h2 className="font-display text-5xl text-white leading-tight mb-6">
+          <h2 className="font-display text-5xl text-text-primary leading-tight mb-6">
             AI-POWERED<br />FRAUD<br />INTELLIGENCE
           </h2>
           <p className="text-text-secondary text-base leading-relaxed max-w-sm">
@@ -57,11 +57,11 @@ export function Login() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <span className="font-display text-white text-xl">FRAUDSENSE</span>
+            <span className="font-display text-text-primary text-xl">FRAUDSENSE</span>
             <span className="font-display text-fraud text-xl"> ZM</span>
           </div>
 
-          <h1 className="font-display text-3xl text-white mb-1">SIGN IN</h1>
+          <h1 className="font-display text-3xl text-text-primary mb-1">SIGN IN</h1>
           <p className="text-text-muted text-sm mb-8">Access the intelligence platform</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
