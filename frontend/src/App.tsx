@@ -12,6 +12,9 @@ import { Users } from "./pages/Users";
 import { Research } from "./pages/Research";
 import { Screenshots } from "./pages/Screenshots";
 import { Community } from "./pages/Community";
+import { CommunityLookup } from "./pages/CommunityLookup";
+import { CommunityReport } from "./pages/CommunityReport";
+import { CommunityApi } from "./pages/CommunityApi";
 import { CommunityOps } from "./pages/CommunityOps";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -29,6 +32,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/community" element={<Community />} />
+      <Route path="/community/lookup" element={<CommunityLookup />} />
+      <Route path="/community/report" element={<CommunityReport />} />
+      <Route path="/community/api" element={<CommunityApi />} />
       <Route
         path="/"
         element={
