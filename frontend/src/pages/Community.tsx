@@ -74,36 +74,34 @@ export function Community() {
       <section className="bg-surface border-b border-border">
         <div className="max-w-6xl mx-auto px-6">
           <div className="py-20">
-            <div className="max-w-xl">
-              <h1 className="font-display text-5xl text-text-primary mb-4 leading-tight">
-                Check any phone number.<br />See if it's been reported.
-              </h1>
-              <p className="text-text-secondary text-lg mb-10 max-w-lg leading-relaxed">
-                FraudSense ZM tracks phone numbers reported for scams across Zambia.
-                Search our community database below &mdash; no account needed.
-              </p>
+            <h1 className="font-display text-5xl text-text-primary mb-4 leading-tight max-w-3xl">
+              Check any phone number. See if it's been reported.
+            </h1>
+            <p className="text-text-secondary text-lg mb-10 max-w-lg leading-relaxed">
+              FraudSense ZM tracks phone numbers reported for scams across Zambia.
+              Search our community database below - no account needed.
+            </p>
 
-              <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
-                <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
-                  <Search size={16} className="text-text-muted ml-4 shrink-0" />
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="+260 97X XXX XXX"
-                    className="flex-1 bg-transparent px-3 py-3.5 text-text-primary placeholder-text-muted outline-none text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-7 py-3.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors flex items-center gap-2"
-                >
-                  Check <ArrowRight size={14} />
-                </button>
-              </form>
-              <p className="text-text-muted text-xs mt-4">
-                Try it &mdash; type any Zambian phone number above
-              </p>
-            </div>
+            <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
+              <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
+                <Search size={16} className="text-text-muted ml-4 shrink-0" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="+260 97X XXX XXX"
+                  className="flex-1 bg-transparent px-3 py-3.5 text-text-primary placeholder-text-muted outline-none text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-7 py-3.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors flex items-center gap-2"
+              >
+                Check <ArrowRight size={14} />
+              </button>
+            </form>
+            <p className="text-text-muted text-xs mt-4">
+              Try it - type any Zambian phone number above
+            </p>
           </div>
         </div>
       </section>

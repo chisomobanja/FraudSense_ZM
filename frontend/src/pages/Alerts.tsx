@@ -152,7 +152,7 @@ export function Alerts() {
                     {alert.metadata && (
                       <div className="grid grid-cols-3 gap-3 mb-4">
                         {Object.entries(alert.metadata).slice(0, 6).map(([k, v]) => (
-                          <div key={k} className="bg-elevated px-3 py-2">
+                          <div key={k} className="px-3 py-2 border border-border">
                             <p className="text-[10px] text-text-muted uppercase tracking-wider">{k.replace(/_/g, " ")}</p>
                             <p className="text-sm text-text-primary font-medium mt-0.5">{String(v)}</p>
                           </div>

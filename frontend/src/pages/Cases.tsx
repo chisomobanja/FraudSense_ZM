@@ -330,7 +330,7 @@ export function Cases() {
                           <p className="intel-label mb-3">Timeline & Notes</p>
                           <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                             {selectedCase.notes.length > 0 ? selectedCase.notes.map((note) => (
-                              <div key={note.id} className="bg-elevated px-4 py-3">
+                              <div key={note.id} className="px-4 py-3 border border-border">
                                 <div className="flex items-center justify-between mb-1">
                                   <span className="text-xs font-semibold text-text-primary">{note.author_name}</span>
                                   <span className="text-[10px] text-text-muted">
@@ -448,7 +448,7 @@ function CaseAnalysisPanel({ result }: { result: CaseAnalysisResult }) {
           { label: "Community Hits", value: result.risk_summary.community_hits },
           { label: "Alerts Linked", value: result.risk_summary.alert_count },
         ].map(({ label, value }) => (
-              <div key={label} className="bg-elevated px-3 py-2 text-center">
+              <div key={label} className="px-3 py-2 text-center border border-border">
             <p className="font-display text-lg text-text-primary">{value}</p>
             <p className="text-[10px] text-text-muted uppercase tracking-wider">{label}</p>
           </div>
@@ -504,7 +504,7 @@ function CaseAnalysisPanel({ result }: { result: CaseAnalysisResult }) {
           {showSar ? "Hide" : "Show"} SAR Draft {">"}
         </button>
         {showSar && (
-          <pre className="mt-2 bg-elevated text-text-secondary text-[11px] px-3 py-3 leading-relaxed whitespace-pre-wrap font-mono">
+          <pre className="mt-2 text-text-secondary text-[11px] px-3 py-3 leading-relaxed whitespace-pre-wrap font-mono border border-border">
             {result.sar_draft}
           </pre>
         )}

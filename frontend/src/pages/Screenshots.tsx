@@ -116,16 +116,16 @@ export function Screenshots() {
       <Header title="Screenshot Intelligence" subtitle="Confirm OCR extractions and label real-world fraud samples" />
 
       {/* Stats Bar */}
-      <div className="grid grid-cols-4 gap-px bg-elevated mb-6">
-        <StatCard label="Review Queue" value={stats?.pending ?? 0} icon={History} />
-        <StatCard label="Annotated Samples" value={stats?.annotated ?? 0} icon={Database} color="text-safe" />
-        <StatCard label="Next Retrain In" value={stats?.next_retrain_in ?? 0} icon={TrendingUp} sub={`Every ${stats?.retrain_every_n ?? 10}`} />
+      <div className="grid grid-cols-4 mb-6 border border-border">
+        <StatCard className="border-r border-border" label="Review Queue" value={stats?.pending ?? 0} icon={History} />
+        <StatCard className="border-r border-border" label="Annotated Samples" value={stats?.annotated ?? 0} icon={Database} color="text-safe" />
+        <StatCard className="border-r border-border" label="Next Retrain In" value={stats?.next_retrain_in ?? 0} icon={TrendingUp} sub={`Every ${stats?.retrain_every_n ?? 10}`} />
         <StatCard label="Fraud Density" value={`${stats?.annotated ? (((stats.fraud_count || 0) / stats.annotated) * 100).toFixed(1) : 0}%`} icon={AlertTriangle} color="text-fraud" />
       </div>
 
       <div className="flex flex-1 overflow-hidden gap-6 px-6 pb-6">
         {/* List */}
-        <div className="w-80 flex flex-col bg-surface overflow-hidden">
+        <div className="w-80 flex flex-col overflow-hidden border border-border">
           <div className="p-4 border-b border-elevated flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Pending Review</span>
             <span className="bg-elevated px-2 py-0.5 text-[10px] text-text-primary font-bold">{samples.length}</span>
@@ -174,8 +174,8 @@ export function Screenshots() {
               </div>
 
               {/* Annotation Form */}
-              <div className="w-96 bg-surface flex flex-col border-l border-elevated">
-                <div className="p-4 bg-elevated/20">
+              <div className="w-96 flex flex-col border-l border-border">
+                <div className="p-4 border-b border-border">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-text-primary flex items-center gap-2">
                     <Info size={14} className="text-fraud" /> Field Verification
                   </h3>
@@ -241,7 +241,7 @@ export function Screenshots() {
                   </div>
                 </div>
 
-                <div className="p-4 border-t border-elevated bg-elevated/20 flex flex-col gap-2">
+                <div className="p-4 border-t border-border flex flex-col gap-2">
                   <button 
                     disabled={saving}
                     onClick={handleAnnotate}
@@ -273,9 +273,9 @@ export function Screenshots() {
   );
 }
 
-function StatCard({ label, value, icon: Icon, color = "text-text-primary", sub }: any) {
+function StatCard({ label, value, icon: Icon, color = "text-text-primary", sub, className }: any) {
   return (
-    <div className="p-4">
+    <div className={clsx("p-4", className)}>
       <div className="flex items-center justify-between mb-1">
         <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">{label}</span>
         <Icon size={14} className="text-text-muted" />

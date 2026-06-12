@@ -171,7 +171,7 @@ export function Transactions() {
       {/* Score Transaction Modal */}
       {showScore && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 overflow-y-auto py-8">
-          <div className="bg-elevated w-full max-w-lg mx-4 relative">
+          <div className="w-full max-w-lg mx-4 relative border border-border">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border">
               <h2 className="text-sm font-bold uppercase tracking-widest text-text-primary">Score Transaction</h2>
               <button onClick={closeModal} className="text-text-muted hover:text-text-primary">
@@ -204,15 +204,15 @@ export function Transactions() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-3 mb-4">
-                  <div className="bg-elevated p-3 text-center">
+                  <div className="p-3 text-center border border-border">
                     <p className="text-text-primary font-display text-lg">{(scoreResult.anomaly_score * 100).toFixed(0)}%</p>
                     <p className="text-text-muted text-[10px] uppercase tracking-wider mt-0.5">Anomaly</p>
                   </div>
-                  <div className="bg-elevated p-3 text-center">
+                  <div className="p-3 text-center border border-border">
                     <p className="text-text-primary font-display text-lg">{(scoreResult.velocity_score * 100).toFixed(0)}%</p>
                     <p className="text-text-muted text-[10px] uppercase tracking-wider mt-0.5">Velocity</p>
                   </div>
-                  <div className="bg-elevated p-3 text-center">
+                  <div className="p-3 text-center border border-border">
                     <p className={clsx("font-semibold text-xs",
                       scoreResult.recommended_action === "block" ? "text-fraud" :
                       scoreResult.recommended_action === "review" ? "text-warning" : "text-safe"
@@ -514,7 +514,7 @@ export function Transactions() {
         </div>
       ) : (
         <>
-          <div className="bg-surface overflow-hidden">
+          <div className="overflow-hidden border border-border">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">

@@ -111,89 +111,87 @@ export function Dashboard() {
         subtitle="Real-time fraud intelligence overview"
       />
 
-      {/* Free Lookup - Prominent */}
-      <section className="mb-6">
-        <div className="bg-surface p-6 rounded-md border border-border">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-8 h-8 flex items-center justify-center bg-fraud/10">
-              <Search size={18} className="text-fraud" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg text-text-primary">Free Community Lookup</h2>
-              <p className="text-text-secondary text-sm mt-0.5">Check any Zambia phone number against our fraud database - no account required</p>
-            </div>
+      {/* Free Lookup */}
+      <section className="pb-8 mb-8 border-b border-border">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-8 h-8 flex items-center justify-center bg-fraud/10">
+            <Search size={18} className="text-fraud" />
           </div>
-          <form onSubmit={handleLookup} className="flex gap-3 max-w-2xl">
-            <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
-              <Search size={16} className="text-text-muted ml-4 shrink-0" />
-              <input
-                value={lookupQuery}
-                onChange={(e) => setLookupQuery(e.target.value)}
-                placeholder="+260 97X XXX XXX"
-                className="flex-1 bg-transparent px-3 py-3 text-text-primary placeholder-text-muted outline-none text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={lookupLoading}
-              className="px-6 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors disabled:opacity-50"
-            >
-              {lookupLoading ? "Searching..." : "Lookup"}
-            </button>
-          </form>
-          {lookupError && <p className="text-fraud text-sm mt-3">{lookupError}</p>}
-          {lookupResult && (
-            <div className="mt-4 p-4 bg-elevated border border-border">
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <p className="text-text-muted text-xs uppercase tracking-wider mb-1">Results for</p>
-                  <p className="font-display text-xl text-text-primary">{lookupResult.phone_number}</p>
-                </div>
-                {lookupResult.risk_level !== "clean" && <RiskBadge level={lookupResult.risk_level as "low" | "medium" | "high" | "critical"} />}
-              </div>
-              <div className="grid grid-cols-4 gap-4 mb-3">
-                <div>
-                  <p className="font-display text-lg text-text-primary">{lookupResult.report_count}</p>
-                  <p className="text-text-muted text-xs">Reports</p>
-                </div>
-                <div>
-                  <p className="font-display text-lg text-safe">{lookupResult.verified_count}</p>
-                  <p className="text-text-muted text-xs">Verified</p>
-                </div>
-                <div>
-                  <p className="font-display text-lg text-text-primary">{(lookupResult.confidence_score * 100).toFixed(0)}%</p>
-                  <p className="text-text-muted text-xs">Confidence</p>
-                </div>
-                <div>
-                  <p className="font-display text-lg text-text-primary">{lookupResult.categories.length}</p>
-                  <p className="text-text-muted text-xs">Categories</p>
-                </div>
-              </div>
-              {lookupResult.categories.length > 0 && (
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {lookupResult.categories.map((c) => (
-                    <span key={c} className="inline-block px-2 py-0.5 text-[11px] font-medium bg-elevated text-text-secondary border border-border">
-                      {c.replace(/_/g, " ")}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {lookupResult.report_count === 0 && (
-                <div className="flex items-center gap-2 py-2 text-safe">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                  <p className="text-sm">No reports found. This number appears clean.</p>
-                </div>
-              )}
-            </div>
-          )}
+          <div>
+            <h2 className="font-display text-lg text-text-primary">Free Community Lookup</h2>
+            <p className="text-text-secondary text-sm mt-0.5">Check any Zambia phone number against our fraud database</p>
+          </div>
         </div>
+        <form onSubmit={handleLookup} className="flex gap-3 max-w-2xl">
+          <div className="flex-1 flex items-center border border-border focus-within:border-fraud transition-colors">
+            <Search size={16} className="text-text-muted ml-4 shrink-0" />
+            <input
+              value={lookupQuery}
+              onChange={(e) => setLookupQuery(e.target.value)}
+              placeholder="+260 97X XXX XXX"
+              className="flex-1 bg-transparent px-3 py-3 text-text-primary placeholder-text-muted outline-none text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={lookupLoading}
+            className="px-6 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors disabled:opacity-50"
+          >
+            {lookupLoading ? "Searching..." : "Lookup"}
+          </button>
+        </form>
+        {lookupError && <p className="text-fraud text-sm mt-3">{lookupError}</p>}
+        {lookupResult && (
+          <div className="mt-4 border border-border p-4">
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <p className="text-text-muted text-xs uppercase tracking-wider mb-1">Results for</p>
+                <p className="font-display text-xl text-text-primary">{lookupResult.phone_number}</p>
+              </div>
+              {lookupResult.risk_level !== "clean" && <RiskBadge level={lookupResult.risk_level as "low" | "medium" | "high" | "critical"} />}
+            </div>
+            <div className="grid grid-cols-4 gap-4 mb-3">
+              <div>
+                <p className="font-display text-lg text-text-primary">{lookupResult.report_count}</p>
+                <p className="text-text-muted text-xs">Reports</p>
+              </div>
+              <div>
+                <p className="font-display text-lg text-safe">{lookupResult.verified_count}</p>
+                <p className="text-text-muted text-xs">Verified</p>
+              </div>
+              <div>
+                <p className="font-display text-lg text-text-primary">{(lookupResult.confidence_score * 100).toFixed(0)}%</p>
+                <p className="text-text-muted text-xs">Confidence</p>
+              </div>
+              <div>
+                <p className="font-display text-lg text-text-primary">{lookupResult.categories.length}</p>
+                <p className="text-text-muted text-xs">Categories</p>
+              </div>
+            </div>
+            {lookupResult.categories.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {lookupResult.categories.map((c) => (
+                  <span key={c} className="inline-block px-2 py-0.5 text-[11px] font-medium border border-border text-text-secondary">
+                    {c.replace(/_/g, " ")}
+                  </span>
+                ))}
+              </div>
+            )}
+            {lookupResult.report_count === 0 && (
+              <div className="flex items-center gap-2 py-2 text-safe">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                <p className="text-sm">No reports found. This number appears clean.</p>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* KPI Strip */}
-      <div className="mb-6">
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-elevated">
+      <div className="pb-8 mb-8 border-b border-border">
+        <div className="grid grid-cols-2 xl:grid-cols-4 border border-border">
           {kpis.map((k) => (
-            <div key={k.label} className="bg-black px-5 py-4 flex items-center gap-4">
+            <div key={k.label} className="px-5 py-4 flex items-center gap-4 border-r border-border last:border-r-0 border-b border-b-border last:border-b-0">
               <div
                 className="w-9 h-9 flex items-center justify-center shrink-0"
                 style={{ backgroundColor: `${k.accent}18` }}
@@ -213,12 +211,12 @@ export function Dashboard() {
       </div>
 
       {/* Fraud Trend + Risk Distribution */}
-      <div className="mb-6">
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-px bg-elevated">
-          <div className="bg-black p-5 xl:col-span-2">
+      <div className="pb-8 mb-8 border-b border-border">
+        <div className="grid grid-cols-1 xl:grid-cols-3 border border-border">
+          <div className="p-5 xl:col-span-2 border-b xl:border-b-0 xl:border-r border-border">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate — 14 Days</p>
+                <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate - 14 Days</p>
                 <p className="font-display text-text-primary text-2xl mt-1">
                   {trend[trend.length - 1]?.fraud_rate?.toFixed(1) ?? "0"}%
                 </p>
@@ -251,7 +249,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-black p-5">
+          <div className="p-5">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Risk Distribution</p>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={riskDist} layout="vertical" margin={{ left: 0, right: 20 }}>
@@ -268,9 +266,9 @@ export function Dashboard() {
       </div>
 
       {/* Merchant Risk + Recent Transactions */}
-      <div className="mb-4">
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-px bg-elevated">
-          <div className="bg-black p-5">
+      <div className="pb-8 mb-8 border-b border-border">
+        <div className="grid grid-cols-1 xl:grid-cols-3 border border-border">
+          <div className="p-5 border-b xl:border-b-0 xl:border-r border-border">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Merchant Risk</p>
             <div className="space-y-3">
               {merchants.slice(0, 6).map((m) => (
@@ -281,7 +279,7 @@ export function Dashboard() {
                       {Math.round(m.avg_fraud_score * 100)}%
                     </span>
                   </div>
-                  <div className="h-1 bg-elevated">
+                  <div className="h-1 border border-border">
                     <div
                       className="h-full"
                       style={{
@@ -295,7 +293,7 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-black p-5 xl:col-span-2">
+          <div className="p-5 xl:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Recent Transactions</p>
               <Activity size={14} className="text-text-muted" />
@@ -304,7 +302,7 @@ export function Dashboard() {
               {recentActivity.map((tx) => {
                 const t = tx as { id: string; amount: number; currency: string; sender: string; risk_level: string; fraud_score: number; provider: string; created_at: string };
                 return (
-                  <div key={t.id} className="flex items-center justify-between py-2 hover:bg-elevated px-2 -mx-2 transition-colors">
+                  <div key={t.id} className="flex items-center justify-between py-2 hover:bg-[#111] px-2 -mx-2 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-text-muted text-[11px] w-12 shrink-0 font-medium">{t.provider?.toUpperCase()}</span>
                       <span className="font-display text-text-primary text-sm">{t.amount.toLocaleString()} <span className="text-text-muted text-xs">{t.currency}</span></span>
@@ -324,16 +322,16 @@ export function Dashboard() {
 
       {/* Live WS feed */}
       {liveLog.length > 0 && (
-        <div className="p-5">
+        <div>
           <div className="flex items-center gap-2 mb-4">
             <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Live Transaction Feed</p>
             <span className="w-2 h-2 rounded-full bg-safe pulse-dot" />
             <span className="text-safe text-[10px] font-semibold">LIVE</span>
           </div>
-          <div className="space-y-1 max-h-48 overflow-y-auto">
+          <div className="space-y-1 max-h-48 overflow-y-auto border border-border p-4">
             {liveLog.map((item, i) => (
               <div key={i} className="flex items-center justify-between py-1.5 text-xs fade-in">
-                <span className="text-text-muted font-mono">{item.id?.slice(0, 8)}…</span>
+                <span className="text-text-muted font-mono">{item.id?.slice(0, 8)}...</span>
                 <span className="font-display text-text-primary">{item.amount} {item.currency}</span>
                 <span className="text-text-muted">{item.sender_account}</span>
                 <RiskBadge level={item.risk_level} />

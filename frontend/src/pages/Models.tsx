@@ -128,7 +128,7 @@ export function Models() {
       ) : (
         <div className="px-6">
           {/* Compact Model Status Strip — single card with inline items */}
-          <div className="bg-elevated mb-6">
+          <div className="mb-6 border border-border">
             <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-elevated">
               {modelStatus.map((m) => (
                 <div key={m.name} className="px-5 py-4 flex items-center gap-4">
@@ -169,7 +169,7 @@ export function Models() {
                     { label: "F1 Score", value: metrics.f1, color: "text-warning" },
                     { label: "AUC-ROC", value: metrics.auc, color: "text-fraud" },
                   ].map(({ label, value, color }) => (
-                    <div key={label} className="bg-elevated/40 p-3 text-center">
+                    <div key={label} className="p-3 text-center border border-border">
                       <p className={clsx("font-display text-xl mb-0.5", color)}>
                         {value != null ? (value * 100).toFixed(1) : "-"}%
                       </p>
@@ -196,19 +196,19 @@ export function Models() {
                 </h3>
                 {data?.training_summary && (
                   <div className="grid grid-cols-2 gap-3 mb-5">
-                    <div className="bg-elevated/40 p-3 border-l-2 border-fraud">
+                    <div className="p-3 border-l-2 border-fraud border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.real_fraud_count ?? 0).toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Fraud Samples</p>
                     </div>
-                    <div className="bg-elevated/40 p-3 border-l-2 border-safe">
+                    <div className="p-3 border-l-2 border-safe border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.real_legit_count ?? 0).toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Legit Samples</p>
                     </div>
-                    <div className="bg-elevated/40 p-3">
+                    <div className="p-3 border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.real_samples ?? 0).toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Total Annotated</p>
                     </div>
-                    <div className="bg-elevated/40 p-3">
+                    <div className="p-3 border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.fraud_rate * 100).toFixed(1)}%</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Fraud Density</p>
                     </div>

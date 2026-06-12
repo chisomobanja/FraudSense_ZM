@@ -58,7 +58,7 @@ export function Research() {
       {/* Featured */}
       {featured && activeCategory === "All" && (
         <div
-          className="bg-surface border-l-4 border-fraud p-6 cursor-pointer hover:bg-elevated transition-colors"
+          className="border-l-4 border-fraud p-6 cursor-pointer hover:bg-elevated transition-colors border border-border"
           onClick={() => setSelectedArticle(featured)}
         >
           <div className="flex items-center gap-2 mb-3">
@@ -123,7 +123,7 @@ function ArticleCard({ article, onClick }: { article: Article; onClick: () => vo
   const color = CATEGORY_COLORS[article.category];
   return (
     <div
-      className="bg-surface p-5 cursor-pointer hover:bg-elevated transition-colors group"
+      className="p-5 cursor-pointer hover:bg-elevated transition-colors group border border-border"
       onClick={onClick}
     >
       <div className="flex items-center justify-between mb-2">
