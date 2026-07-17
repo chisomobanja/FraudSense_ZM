@@ -114,6 +114,34 @@ export function createCommunityApi(api: AxiosInstance) {
   };
 }
 
+export function createIntelligenceApi(api: AxiosInstance) {
+  return {
+    kgStats: () => api.get("/intelligence/knowledge-graph/stats"),
+    kgNetwork: (entityId: string, depth?: number) =>
+      api.get(`/intelligence/knowledge-graph/network/${encodeURIComponent(entityId)}`, { params: { depth } }),
+    kgPaths: (source: string, target: string, maxDepth?: number) =>
+      api.get("/intelligence/knowledge-graph/paths", { params: { source, target, max_depth: maxDepth } }),
+    communities: (minSize?: number, algorithm?: string) =>
+      api.get("/intelligence/communities", { params: { min_size: minSize, algorithm } }),
+    fraudRings: (minSize?: number) =>
+      api.get("/intelligence/fraud-rings", { params: { min_size: minSize } }),
+    similar: (entityId: string, topK?: number) =>
+      api.get(`/intelligence/similar/${encodeURIComponent(entityId)}`, { params: { top_k: topK } }),
+    osintEnrich: (entityType: string, entityValue: string) =>
+      api.post("/intelligence/osint/enrich", null, { params: { entity_type: entityType, entity_value: entityValue } }),
+    osintFindings: (entityType?: string, entityValue?: string) =>
+      api.get("/intelligence/osint/findings", { params: { entity_type: entityType, entity_value: entityValue } }),
+    campaigns: (minConfidence?: number, maxAgeHours?: number, limit?: number) =>
+      api.get("/intelligence/campaigns", { params: { min_confidence: minConfidence, max_age_hours: maxAgeHours, limit } }),
+    campaignSummary: () => api.get("/intelligence/campaigns/summary"),
+    detectCampaigns: () => api.get("/intelligence/campaigns/detect"),
+    leads: (entityId: string, limit?: number) =>
+      api.get("/intelligence/leads", { params: { entity_id: entityId, limit } }),
+    generateLeads: (entityId: string, entityType?: string) =>
+      api.post("/intelligence/leads/generate", null, { params: { entity_id: entityId, entity_type: entityType } }),
+  };
+}
+
 export function createScreenshotsApi(api: AxiosInstance) {
   return {
     upload: (file: File, notes?: string) => {

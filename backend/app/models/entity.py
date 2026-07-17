@@ -14,6 +14,11 @@ class EntityType(str, PyEnum):
     ORGANIZATION = "organization"
     PHONE = "phone"
     IP_ADDRESS = "ip_address"
+    WEBSITE = "website"
+    LOCATION = "location"
+    SOCIAL_MEDIA = "social_media"
+    EMAIL = "email"
+    CRYPTO_WALLET = "crypto_wallet"
 
 
 class Entity(Base):

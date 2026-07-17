@@ -12,6 +12,8 @@ import {
   LogOut,
   BookOpen,
   Database,
+  Search,
+  Shield,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -24,8 +26,10 @@ const NAV_ITEMS = [
   { to: "/screenshots", icon: Camera, label: "Annotation" },
   { to: "/models", icon: Brain, label: "ML Models" },
   { to: "/users", icon: Users, label: "Users" },
+  { to: "/intelligence", icon: Search, label: "Intelligence" },
   { to: "/research", icon: BookOpen, label: "Research" },
   { to: "/community-ops", icon: Database, label: "Community Ops" },
+  { to: "/campaigns", icon: Shield, label: "Campaigns" },
 ];
 
 export function Sidebar() {

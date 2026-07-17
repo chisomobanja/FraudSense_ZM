@@ -41,15 +41,26 @@ class GraphScorer(Protocol):
 
 @dataclass(frozen=True)
 class ScoreWeights:
-    classifier: float = 0.45
-    anomaly: float = 0.20
+    classifier: float = 0.35
+    anomaly: float = 0.15
     velocity: float = 0.10
-    behavioral: float = 0.15
+    behavioral: float = 0.10
     graph: float = 0.10
+    autoencoder: float = 0.10
+    advanced_graph: float = 0.10
 
     @classmethod
     def from_settings(cls) -> "ScoreWeights":
-        return cls(**settings.score_weights)
+        weights = settings.score_weights
+        return cls(
+            classifier=weights.get("classifier", 0.35),
+            anomaly=weights.get("anomaly", 0.15),
+            velocity=weights.get("velocity", 0.10),
+            behavioral=weights.get("behavioral", 0.10),
+            graph=weights.get("graph", 0.10),
+            autoencoder=weights.get("autoencoder", 0.10),
+            advanced_graph=weights.get("advanced_graph", 0.10),
+        )
 
 
 @dataclass(frozen=True)
@@ -124,12 +135,19 @@ class FraudScoringService:
             transaction.get("sender_account", "")
         )
 
+        autoencoder_score = self._compute_autoencoder_score(features)
+        advanced_graph_score, advanced_graph_reasons = self._compute_advanced_graph_score(
+            transaction.get("sender_account", "")
+        )
+
         combined_score = min(
             classifier_score * self._weights.classifier
             + anomaly_score * self._weights.anomaly
             + velocity_score * self._weights.velocity
             + behavioral_score * self._weights.behavioral
-            + graph_score * self._weights.graph,
+            + graph_score * self._weights.graph
+            + autoencoder_score * self._weights.autoencoder
+            + advanced_graph_score * self._weights.advanced_graph,
             1.0,
         )
 
@@ -148,6 +166,9 @@ class FraudScoringService:
             graph_reasons=graph_reasons,
             anomaly_score=anomaly_score,
             behavioral_score=behavioral_score,
+            autoencoder_score=autoencoder_score,
+            advanced_graph_score=advanced_graph_score,
+            advanced_graph_reasons=advanced_graph_reasons,
         )
 
         risk_level = self._risk_policy.compute_risk_level(combined_score)
@@ -167,12 +188,28 @@ class FraudScoringService:
             "classifier_score": round(classifier_score, 4),
             "behavioral_score": round(behavioral_score, 4),
             "graph_score": round(graph_score, 4),
+            "autoencoder_score": round(autoencoder_score, 4),
+            "advanced_graph_score": round(advanced_graph_score, 4),
             "risk_level": risk_level,
             "fraud_reasons": all_reasons or ["No specific flags detected"],
             "processing_time_ms": processing_time,
             "recommended_action": self._risk_policy.recommended_action(risk_level),
             "model_version": self._model_version,
         }
+
+    def _compute_autoencoder_score(self, features: Any) -> float:
+        try:
+            from app.ml.autoencoder_detector import autoencoder_detector
+            return autoencoder_detector.predict(features)
+        except Exception:
+            return 0.0
+
+    def _compute_advanced_graph_score(self, account: str) -> Tuple[float, List[str]]:
+        try:
+            from app.ml.advanced_graph_analyzer import advanced_graph_analyzer
+            return advanced_graph_analyzer.score_account_advanced(account)
+        except Exception:
+            return 0.0, []
 
     def _apply_community_adjustments(
         self,
@@ -198,6 +235,9 @@ class FraudScoringService:
         graph_reasons: Sequence[str],
         anomaly_score: float,
         behavioral_score: float,
+        autoencoder_score: float = 0.0,
+        advanced_graph_score: float = 0.0,
+        advanced_graph_reasons: Sequence[str] = None,
     ) -> List[str]:
         reasons: List[str] = []
         if community_reasons:
@@ -212,4 +252,8 @@ class FraudScoringService:
             reasons.append(f"Statistical anomaly detected (score: {anomaly_score:.2f})")
         if behavioral_score > 0.7:
             reasons.append("Behavioral pattern deviation - possible account takeover")
+        if autoencoder_score > 0.7:
+            reasons.append(f"Autoencoder reconstruction anomaly (score: {autoencoder_score:.2f})")
+        if advanced_graph_score > 0.6 and advanced_graph_reasons:
+            reasons.extend(advanced_graph_reasons[:2])
         return reasons

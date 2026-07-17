@@ -1,0 +1,151 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Dict, Any, List, Optional
+from app.database import get_db
+from app.models.user import User
+from app.core.auth import get_current_user, require_analyst
+from app.ml.knowledge_graph import knowledge_graph
+from app.ml.advanced_graph_analyzer import advanced_graph_analyzer
+from app.services.osint_harvester import osint_harvester
+from app.services.scam_campaign_detector import scam_campaign_detector
+from app.services.investigation_leads import lead_generator
+import structlog
+
+router = APIRouter(prefix="/intelligence", tags=["Intelligence"])
+logger = structlog.get_logger()
+
+
+@router.get("/knowledge-graph/stats", response_model=Dict[str, Any])
+async def kg_stats(
+    current_user: User = Depends(get_current_user),
+):
+    return knowledge_graph.get_statistics()
+
+
+@router.get("/knowledge-graph/network/{entity_id}", response_model=Dict[str, Any])
+async def kg_network(
+    entity_id: str,
+    depth: int = Query(2, ge=1, le=4),
+    current_user: User = Depends(get_current_user),
+):
+    network = knowledge_graph.get_entity_network(entity_id, depth=depth)
+    if not network["nodes"]:
+        raise HTTPException(status_code=404, detail="Entity not found in knowledge graph")
+    return network
+
+
+@router.get("/knowledge-graph/paths", response_model=List[List[str]])
+async def kg_paths(
+    source: str,
+    target: str,
+    max_depth: int = Query(4, ge=1, le=6),
+    current_user: User = Depends(get_current_user),
+):
+    return knowledge_graph.find_paths(source, target, max_depth=max_depth)
+
+
+@router.get("/communities", response_model=List[Dict[str, Any]])
+async def list_communities(
+    min_size: int = Query(3, ge=2),
+    algorithm: str = Query("louvain", regex="^(louvain|leiden)$"),
+    current_user: User = Depends(get_current_user),
+):
+    if algorithm == "leiden":
+        advanced_graph_analyzer.run_leiden_community_detection()
+    else:
+        advanced_graph_analyzer.run_louvain_community_detection()
+    rings = advanced_graph_analyzer.find_fraud_rings_advanced(min_size=min_size)
+    return rings
+
+
+@router.get("/fraud-rings", response_model=List[Dict[str, Any]])
+async def list_fraud_rings(
+    min_size: int = Query(3, ge=2),
+    current_user: User = Depends(get_current_user),
+):
+    if not advanced_graph_analyzer.communities:
+        advanced_graph_analyzer.run_louvain_community_detection()
+    return advanced_graph_analyzer.find_fraud_rings_advanced(min_size=min_size)
+
+
+@router.get("/similar/{entity_id}", response_model=List[Dict[str, Any]])
+async def find_similar(
+    entity_id: str,
+    top_k: int = Query(10, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+):
+    if not advanced_graph_analyzer.node_embeddings:
+        advanced_graph_analyzer.run_node2vec()
+    return advanced_graph_analyzer.find_similar_entities(entity_id, top_k=top_k)
+
+
+@router.post("/osint/enrich", response_model=Dict[str, Any])
+async def osint_enrich(
+    entity_type: str,
+    entity_value: str,
+    current_user: User = Depends(require_analyst()),
+):
+    result = osint_harvester.enrich_report(entity_type, entity_value)
+    return result
+
+
+@router.get("/osint/findings", response_model=List[Dict[str, Any]])
+async def osint_findings(
+    entity_type: Optional[str] = None,
+    entity_value: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+):
+    if entity_type and entity_value:
+        findings = osint_harvester.cross_reference(entity_type, entity_value)
+        return [f.__dict__ for f in findings]
+    return [f.__dict__ for f in osint_harvester.findings[-50:]]
+
+
+@router.get("/campaigns", response_model=List[Dict[str, Any]])
+async def list_campaigns(
+    min_confidence: float = Query(0.3, ge=0, le=1),
+    max_age_hours: int = Query(168, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+):
+    return scam_campaign_detector.get_active_campaigns(
+        min_confidence=min_confidence,
+        max_age_hours=max_age_hours,
+        limit=limit,
+    )
+
+
+@router.get("/campaigns/summary", response_model=Dict[str, Any])
+async def campaign_summary(
+    current_user: User = Depends(get_current_user),
+):
+    return scam_campaign_detector.get_campaign_summary()
+
+
+@router.get("/campaigns/detect", response_model=List[Dict[str, Any]])
+async def detect_campaigns(
+    current_user: User = Depends(require_analyst()),
+):
+    campaigns = scam_campaign_detector.detect_campaigns()
+    return campaigns
+
+
+@router.get("/leads", response_model=List[Dict[str, Any]])
+async def list_leads(
+    entity_id: Optional[str] = None,
+    limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+):
+    if entity_id:
+        return lead_generator.get_leads_for_entity(entity_id)
+    return lead_generator.get_top_leads(limit=limit)
+
+
+@router.post("/leads/generate", response_model=List[Dict[str, Any]])
+async def generate_leads(
+    entity_id: str,
+    entity_type: str = "account",
+    current_user: User = Depends(require_analyst()),
+):
+    leads = lead_generator.generate_leads(entity_id, entity_type)
+    return leads

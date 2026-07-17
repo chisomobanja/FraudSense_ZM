@@ -6,6 +6,7 @@ import { ScoreBar } from "../components/Common/ScoreBar";
 import { PageLoader } from "../components/Common/Spinner";
 import { formatDistanceToNow } from "date-fns";
 import { Network, AlertTriangle, GitBranch, Radar, TimerReset } from "lucide-react";
+import { NetworkGraph } from "../components/NetworkGraph";
 import clsx from "clsx";
 
 type EntityType = "account" | "device" | "ip_address" | "merchant" | "person" | "organization" | "phone";
@@ -282,22 +283,36 @@ export function Entities() {
                           )}
                         </div>
 
-                        <div className="intel-card p-4">
-                          <p className="intel-label mb-3">Graph Preview</p>
-                          <div className="p-4 min-h-[220px] flex flex-col justify-center border border-border">
-                            <div className="flex items-center justify-center mb-4">
-                              <div className="w-16 h-16 rounded-full border border-fraud/50 bg-fraud/10 flex items-center justify-center text-fraud font-mono text-xs">
-                                focal
+                        <div className="intel-card p-0 overflow-hidden">
+                          <p className="intel-label p-4 pb-0">Network Graph</p>
+                          <div className="w-full" style={{ height: 320 }}>
+                            {networkLoading ? (
+                              <div className="flex items-center justify-center h-full text-text-muted text-sm">
+                                Loading network...
                               </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-mono uppercase tracking-wider text-text-muted">
-                              <div className="p-2 border border-border">{connectionCount} nodes</div>
-                              <div className="p-2 border border-border">{network?.edges.length ?? 0} edges</div>
-                              <div className="p-2 border border-border">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
-                            </div>
-                            <p className="text-[11px] text-text-secondary mt-4 text-center leading-relaxed">
-                              This panel is staged for richer graph rendering while already exposing the relationship shape and cluster density.
-                            </p>
+                            ) : (
+                              <NetworkGraph
+                                nodes={(network?.nodes ?? []).map((n) => ({
+                                  id: n.id || "",
+                                  label: n.label || n.id?.slice(0, 8),
+                                  type: n.type,
+                                  risk_score: 0,
+                                  is_center: n.id === selectedEntity.external_id,
+                                  degree: (n as { degree?: number }).degree,
+                                }))}
+                                edges={(network?.edges ?? []).map((e) => ({
+                                  source: e.source || "",
+                                  target: e.target || "",
+                                  relationship: (e as { relation?: string }).relation || "linked",
+                                  weight: (e as { weight?: number }).weight,
+                                }))}
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-4 px-4 pb-4 text-[10px] font-mono text-text-muted">
+                            <span>{connectionCount} connected nodes</span>
+                            <span>{network?.edges?.length ?? 0} edges</span>
+                            <span>{selectedEntity.is_flagged ? "FLAGGED" : "WATCH"}</span>
                           </div>
                         </div>
                       </div>

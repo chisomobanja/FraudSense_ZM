@@ -1,4 +1,4 @@
-import { createAlertsApi, createAuthApi, createCasesApi, createCommunityApi, createDashboardApi, createEntitiesApi, createModelsApi, createScreenshotsApi, createTransactionsApi, createUsersApi } from "./clients";
+import { createAlertsApi, createAuthApi, createCasesApi, createCommunityApi, createDashboardApi, createEntitiesApi, createIntelligenceApi, createModelsApi, createScreenshotsApi, createTransactionsApi, createUsersApi } from "./clients";
 import { createApiClient } from "./http";
 
 const api = createApiClient();
@@ -13,5 +13,6 @@ export const entitiesApi = createEntitiesApi(api);
 export const usersApi = createUsersApi(api);
 export const communityApi = createCommunityApi(api);
 export const screenshotsApi = createScreenshotsApi(api);
+export const intelligenceApi = createIntelligenceApi(api);
 
 export default api;

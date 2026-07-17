@@ -35,11 +35,13 @@ class Settings(BaseSettings):
     GRAPH_ANALYZER_FAIL_SCORE: float = 0.3
 
     # Scoring engine weights (must sum to 1.0)
-    SCORE_WEIGHT_CLASSIFIER: float = 0.45
-    SCORE_WEIGHT_ANOMALY: float = 0.20
-    SCORE_WEIGHT_BEHAVIORAL: float = 0.15
+    SCORE_WEIGHT_CLASSIFIER: float = 0.35
+    SCORE_WEIGHT_ANOMALY: float = 0.15
+    SCORE_WEIGHT_BEHAVIORAL: float = 0.10
     SCORE_WEIGHT_VELOCITY: float = 0.10
     SCORE_WEIGHT_GRAPH: float = 0.10
+    SCORE_WEIGHT_AUTOENCODER: float = 0.10
+    SCORE_WEIGHT_ADVANCED_GRAPH: float = 0.10
 
     # Risk level thresholds for final scoring
     RISK_THRESHOLD_CRITICAL: float = 0.85
@@ -67,6 +69,33 @@ class Settings(BaseSettings):
     XGB_SUBSAMPLE: float = 0.8
     XGB_COLSAMPLE_BYTREE: float = 0.8
 
+    # Neo4j connection
+    NEO4J_URI: str = "bolt://localhost:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "password"
+
+    # OSINT harvester settings
+    OSINT_ENABLED: bool = False
+    OSINT_CACHE_TTL_HOURS: int = 24
+
+    # Advanced graph settings
+    GRAPH_COMMUNITY_ALGORITHM: str = "louvain"
+    GRAPH_EMBEDDING_DIMENSIONS: int = 64
+    GRAPH_FRAUD_RING_MIN_SIZE: int = 3
+
+    # Campaign detection
+    CAMPAIGN_DETECTION_INTERVAL_MINUTES: int = 15
+    CAMPAIGN_MIN_CONFIDENCE: float = 0.5
+
+    # Autoencoder
+    AUTOENCODER_FAIL_SCORE: float = 0.5
+
+    # Ensemble weights for enhanced classifier (must sum to 1.0)
+    ENSEMBLE_WEIGHT_RANDOM_FOREST: float = 0.20
+    ENSEMBLE_WEIGHT_XGBOOST: float = 0.35
+    ENSEMBLE_WEIGHT_LIGHTGBM: float = 0.30
+    ENSEMBLE_WEIGHT_NEURAL_NETWORK: float = 0.15
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]
@@ -84,6 +113,8 @@ class Settings(BaseSettings):
             "behavioral": self.SCORE_WEIGHT_BEHAVIORAL,
             "velocity": self.SCORE_WEIGHT_VELOCITY,
             "graph": self.SCORE_WEIGHT_GRAPH,
+            "autoencoder": self.SCORE_WEIGHT_AUTOENCODER,
+            "advanced_graph": self.SCORE_WEIGHT_ADVANCED_GRAPH,
         }
 
     class Config:
