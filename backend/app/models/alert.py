@@ -32,6 +32,7 @@ class Alert(Base):
     transaction_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("transactions.id"), nullable=True)
     case_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("cases.id"), nullable=True)
     tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    technique_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("fraud_techniques.id"), nullable=True)
 
     alert_type: Mapped[AlertType] = mapped_column(Enum(AlertType, values_callable=lambda x: [e.value for e in x]), nullable=False)
     status: Mapped[AlertStatus] = mapped_column(Enum(AlertStatus, values_callable=lambda x: [e.value for e in x]), default=AlertStatus.OPEN)

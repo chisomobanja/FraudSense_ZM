@@ -101,41 +101,41 @@ export function Entities() {
     <div className="fade-in">
       <Header title="Entities" subtitle="Relationship intelligence" />
 
-      <div className="intel-page">
+      <div className="px-6 py-6 space-y-6">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex gap-1 flex-wrap">
+          <div className="flex gap-px bg-border rounded-sm overflow-hidden">
             {(["", "account", "device", "ip_address", "merchant", "phone"] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTypeFilter(t)}
                 className={clsx(
                   "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-                  typeFilter === t ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
+                  typeFilter === t ? "bg-fraud text-white" : "bg-white text-text-muted hover:text-text-primary"
                 )}
               >
                 {t ? TYPE_LABELS[t] : "All"}
               </button>
             ))}
           </div>
-            <button
-              onClick={() => setFlaggedOnly((p) => !p)}
-              className={clsx(
-                "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-                flaggedOnly ? "bg-warning text-black" : "bg-elevated text-text-muted hover:text-text-primary"
-              )}
-            >
-              <AlertTriangle size={11} /> Flagged Only
-            </button>
+          <button
+            onClick={() => setFlaggedOnly((p) => !p)}
+            className={clsx(
+              "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors border border-border",
+              flaggedOnly ? "bg-warning text-black" : "bg-white text-text-muted hover:text-text-primary"
+            )}
+          >
+            <AlertTriangle size={11} /> Flagged Only
+          </button>
         </div>
 
         {loading ? (
           <PageLoader />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4">
-            <div className="intel-card overflow-hidden">
-              <div className="intel-card-header">
+            <div className="border border-border">
+              <div className="px-5 py-4 border-b border-border flex items-center justify-between">
                 <div>
-                  <p className="intel-label">Entity Queue</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Entity Queue</p>
                   <p className="text-[12px] text-text-secondary mt-1">{entities.length} profiles in scope</p>
                 </div>
                 <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider">network-first</span>
@@ -155,12 +155,12 @@ export function Entities() {
                       key={entity.id}
                       onClick={() => void loadNetwork(entity.id)}
                       className={clsx(
-                        "w-full text-left px-4 py-4 border-b border-border-subtle transition-colors",
-                        isSelected ? "bg-elevated" : "hover:bg-elevated/70"
+                        "w-full text-left px-5 py-4 border-b border-border transition-colors",
+                        isSelected ? "bg-[#F9FAFB]" : "hover:bg-[#F9FAFB]"
                       )}
                     >
                       <div className="flex items-center justify-between gap-3 mb-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">
                           {TYPE_LABELS[entity.entity_type]}
                         </span>
                         {entity.is_flagged && (
@@ -179,16 +179,16 @@ export function Entities() {
               </div>
             </div>
 
-            <div className="intel-card overflow-hidden">
+            <div className="border border-border">
               {!selectedEntity ? (
                 <div className="p-10 text-center text-text-muted">
                   Select an entity to review its risk profile and network edges.
                 </div>
               ) : (
                 <>
-                  <div className="intel-card-header">
+                  <div className="px-5 py-4 border-b border-border flex items-center justify-between">
                     <div>
-                      <p className="intel-label">Entity Workspace</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Entity Workspace</p>
                       <h2 className="text-xl text-text-primary font-semibold mt-2">
                         {selectedEntity.display_name ?? selectedEntity.external_id}
                       </h2>
@@ -202,7 +202,7 @@ export function Entities() {
                   </div>
 
                   <div className="p-5 space-y-5">
-                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                    <div className="flex border border-border">
                       <InfoBox icon={Radar} label="Risk Score">
                         <ScoreBar score={selectedEntity.risk_score} />
                       </InfoBox>
@@ -213,91 +213,107 @@ export function Entities() {
 
                     <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-4">
                       <div className="space-y-4">
-                        <div className="intel-card p-4">
-                          <p className="intel-label mb-3">Profile Summary</p>
-                          <div className="grid grid-cols-2 gap-3 text-sm">
-                            <div className="p-3 border border-border">
-                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Transactions</p>
-                              <p className="text-text-primary font-semibold">{selectedEntity.transaction_count}</p>
-                            </div>
-                            <div className="p-3 border border-border">
-                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">First Seen</p>
-                              <p className="text-text-primary font-semibold">{formatDistanceToNow(new Date(selectedEntity.first_seen), { addSuffix: true })}</p>
-                            </div>
-                            <div className="p-3 border border-border">
-                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Status</p>
-                              <p className={clsx("font-semibold", selectedEntity.is_flagged ? "text-fraud" : "text-safe")}>
-                                {selectedEntity.is_flagged ? "Flagged for review" : "Monitoring"}
-                              </p>
-                            </div>
-                            <div className="p-3 border border-border">
-                              <p className="text-[10px] uppercase tracking-widest text-text-muted mb-1">Cluster Signal</p>
-                              <p className="text-text-primary font-semibold">
-                                {connectionCount > 5 ? "Dense network" : connectionCount > 1 ? "Emerging links" : "Sparse links"}
-                              </p>
+                        <div className="border border-border">
+                          <div className="px-5 py-4 border-b border-border">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Profile Summary</p>
+                          </div>
+                          <div className="p-5">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1">Transactions</p>
+                                <p className="font-display text-text-primary">{selectedEntity.transaction_count}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1">First Seen</p>
+                                <p className="font-display text-text-primary">{formatDistanceToNow(new Date(selectedEntity.first_seen), { addSuffix: true })}</p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1">Status</p>
+                                <p className={clsx("font-display", selectedEntity.is_flagged ? "text-fraud" : "text-safe")}>
+                                  {selectedEntity.is_flagged ? "Flagged for review" : "Monitoring"}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1">Cluster Signal</p>
+                                <p className="font-display text-text-primary">
+                                  {connectionCount > 5 ? "Dense network" : connectionCount > 1 ? "Emerging links" : "Sparse links"}
+                                </p>
+                              </div>
                             </div>
                           </div>
                         </div>
 
-                        <div className="intel-card p-4">
-                          <p className="intel-label mb-3">Suspicious Cluster Summary</p>
-                          <p className="text-sm text-text-secondary leading-relaxed">
-                            {connectionCount > 0
-                              ? `This ${TYPE_LABELS[selectedEntity.entity_type].toLowerCase()} connects to ${connectionCount} other entities across ${network?.edges.length ?? 0} known relationships.`
-                              : "No meaningful relationships have been materialized for this entity yet."}
-                          </p>
-                          <div className="intel-divider my-4" />
-                          <div className="flex flex-wrap gap-2">
-                            {relationTypes.length ? relationTypes.map((relation) => (
-                              <span key={relation} className="text-[10px] px-2 py-1 bg-elevated text-text-muted uppercase tracking-wider">
-                                {relation}
-                              </span>
-                            )) : (
-                              <span className="text-[11px] text-text-muted font-mono">No relationship labels available</span>
-                            )}
+                        <div className="border border-border">
+                          <div className="px-5 py-4 border-b border-border">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Suspicious Cluster Summary</p>
+                          </div>
+                          <div className="p-5">
+                            <p className="text-sm text-text-secondary leading-relaxed">
+                              {connectionCount > 0
+                                ? `This ${TYPE_LABELS[selectedEntity.entity_type].toLowerCase()} connects to ${connectionCount} other entities across ${network?.edges.length ?? 0} known relationships.`
+                                : "No meaningful relationships have been materialized for this entity yet."}
+                            </p>
+                            <div className="border-b border-border my-4" />
+                            <div className="flex flex-wrap gap-2">
+                              {relationTypes.length ? relationTypes.map((relation) => (
+                                <span key={relation} className="text-[10px] px-2 py-1 border border-border text-text-muted uppercase tracking-wider">
+                                  {relation}
+                                </span>
+                              )) : (
+                                <span className="text-[11px] text-text-muted font-mono">No relationship labels available</span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
 
                       <div className="space-y-4">
-                        <div className="intel-card p-4">
-                          <p className="intel-label mb-3">Relationship Ledger</p>
-                          {networkLoading ? (
-                            <p className="text-sm text-text-muted">Loading network...</p>
-                          ) : (
-                            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                              {(network?.edges ?? []).length > 0 ? (network?.edges ?? []).map((edge, index) => (
-                                <div key={`${edge.source}-${edge.target}-${index}`} className="px-3 py-2 border border-border">
-                                  <p className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
-                                    {edge.relation ?? "linked"}
-                                  </p>
-                                  <p className="text-xs text-text-secondary mt-1">
-                                    {(edge.source ?? "unknown").slice(0, 18)} {"->"} {(edge.target ?? "unknown").slice(0, 18)}
-                                  </p>
-                                </div>
-                              )) : (
-                                <p className="text-sm text-text-muted">No relationship records returned.</p>
-                              )}
-                            </div>
-                          )}
+                        <div className="border border-border">
+                          <div className="px-5 py-4 border-b border-border">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Relationship Ledger</p>
+                          </div>
+                          <div className="p-5">
+                            {networkLoading ? (
+                              <p className="text-sm text-text-muted">Loading network...</p>
+                            ) : (
+                              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                {(network?.edges ?? []).length > 0 ? (network?.edges ?? []).map((edge, index) => (
+                                  <div key={`${edge.source}-${edge.target}-${index}`} className="px-3 py-2 border border-border">
+                                    <p className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                                      {edge.relation ?? "linked"}
+                                    </p>
+                                    <p className="text-xs text-text-secondary mt-1">
+                                      {(edge.source ?? "unknown").slice(0, 18)} {"->"} {(edge.target ?? "unknown").slice(0, 18)}
+                                    </p>
+                                  </div>
+                                )) : (
+                                  <p className="text-sm text-text-muted">No relationship records returned.</p>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="intel-card p-4">
-                          <p className="intel-label mb-3">Graph Preview</p>
-                          <div className="p-4 min-h-[220px] flex flex-col justify-center border border-border">
-                            <div className="flex items-center justify-center mb-4">
-                              <div className="w-16 h-16 rounded-full border border-fraud/50 bg-fraud/10 flex items-center justify-center text-fraud font-mono text-xs">
-                                focal
+                        <div className="border border-border">
+                          <div className="px-5 py-4 border-b border-border">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Graph Preview</p>
+                          </div>
+                          <div className="p-5">
+                            <div className="min-h-[220px] flex flex-col justify-center border border-border p-4">
+                              <div className="flex items-center justify-center mb-4">
+                                <div className="w-16 h-16 flex items-center justify-center text-fraud font-mono text-xs border border-fraud/50">
+                                  focal
+                                </div>
                               </div>
+                              <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                                <div className="p-2 border border-border">{connectionCount} nodes</div>
+                                <div className="p-2 border border-border">{network?.edges.length ?? 0} edges</div>
+                                <div className="p-2 border border-border">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
+                              </div>
+                              <p className="text-[11px] text-text-secondary mt-4 text-center leading-relaxed">
+                                This panel is staged for richer graph rendering while already exposing the relationship shape and cluster density.
+                              </p>
                             </div>
-                            <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-mono uppercase tracking-wider text-text-muted">
-                              <div className="p-2 border border-border">{connectionCount} nodes</div>
-                              <div className="p-2 border border-border">{network?.edges.length ?? 0} edges</div>
-                              <div className="p-2 border border-border">{selectedEntity.is_flagged ? "flagged" : "watch"}</div>
-                            </div>
-                            <p className="text-[11px] text-text-secondary mt-4 text-center leading-relaxed">
-                              This panel is staged for richer graph rendering while already exposing the relationship shape and cluster density.
-                            </p>
                           </div>
                         </div>
                       </div>
@@ -325,12 +341,12 @@ function InfoBox({
   children?: ReactNode;
 }) {
   return (
-    <div className="intel-card p-4">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <p className="intel-label">{label}</p>
+    <div className="flex-1 px-5 py-4 border-r border-border last:border-r-0">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">{label}</span>
         <Icon size={14} className="text-text-muted" />
       </div>
-      {children ?? <p className="text-xl text-text-primary font-semibold">{value}</p>}
+      {children ?? <p className="font-display text-xl text-text-primary">{value}</p>}
     </div>
   );
 }

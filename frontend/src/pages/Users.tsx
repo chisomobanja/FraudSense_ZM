@@ -83,8 +83,8 @@ export function Users() {
 
       {/* Create User Modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="w-full max-w-md p-6 relative border border-border">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1A1A]/60">
+          <div className="w-full max-w-md p-6 relative border border-border bg-white">
             <button
               onClick={() => setShowCreate(false)}
               className="absolute top-4 right-4 text-text-muted hover:text-text-primary"
@@ -103,7 +103,7 @@ export function Users() {
                   onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
                   placeholder="e.g. Chipo Mwansa"
                   required
-                  className="w-full bg-elevated text-text-primary text-sm px-3 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                  className="w-full bg-white text-text-primary text-sm px-3 py-2.5 border border-border focus:border-[#1A1A1A] outline-none placeholder:text-text-muted"
                 />
               </div>
 
@@ -117,7 +117,7 @@ export function Users() {
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                   placeholder="analyst@yourorg.zm"
                   required
-                  className="w-full bg-elevated text-text-primary text-sm px-3 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                  className="w-full bg-white text-text-primary text-sm px-3 py-2.5 border border-border focus:border-[#1A1A1A] outline-none placeholder:text-text-muted"
                 />
               </div>
 
@@ -132,7 +132,7 @@ export function Users() {
                   placeholder="Min 8 characters"
                   required
                   minLength={8}
-                  className="w-full bg-elevated text-text-primary text-sm px-3 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                  className="w-full bg-white text-text-primary text-sm px-3 py-2.5 border border-border focus:border-[#1A1A1A] outline-none placeholder:text-text-muted"
                 />
               </div>
 
@@ -143,7 +143,7 @@ export function Users() {
                 <select
                   value={form.role}
                   onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as UserRole }))}
-                  className="w-full bg-elevated text-text-primary text-sm px-3 py-2.5 outline-none focus:ring-1 focus:ring-fraud"
+                  className="w-full bg-white text-text-primary text-sm px-3 py-2.5 border border-border focus:border-[#1A1A1A] outline-none"
                 >
                   {ROLE_OPTIONS.map((r) => (
                     <option key={r.value} value={r.value}>{r.label}</option>
@@ -169,7 +169,7 @@ export function Users() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="px-4 py-2.5 bg-elevated text-text-muted text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors"
+                  className="px-4 py-2.5 text-text-muted text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors border border-border"
                 >
                   Cancel
                 </button>
@@ -207,7 +207,7 @@ export function Users() {
             </thead>
             <tbody>
               {users.map((user) => (
-                <tr key={user.id} className="border-b border-border-subtle hover:bg-elevated transition-colors">
+                <tr key={user.id} className="border-b border-border hover:bg-[#F9FAFB] transition-colors">
                   <td className="px-5 py-3">
                     <p className="text-sm font-semibold text-text-primary">{user.full_name}</p>
                     <p className="text-xs text-text-muted">{user.email}</p>

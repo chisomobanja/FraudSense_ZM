@@ -114,8 +114,20 @@ def extract_features(transaction: Dict[str, Any], historical_stats: Dict[str, An
     if historical_stats is None:
         historical_stats = load_feature_stats()
 
-    hour = datetime.utcnow().hour
-    dow = datetime.utcnow().weekday()
+    # Use transaction timestamp if available, fall back to server time
+    tx_ts = transaction.get("timestamp")
+    if tx_ts:
+        if isinstance(tx_ts, (int, float)):
+            dt = datetime.fromtimestamp(tx_ts)
+        elif isinstance(tx_ts, str):
+            dt = datetime.fromisoformat(tx_ts)
+        else:
+            dt = tx_ts
+    else:
+        dt = datetime.utcnow()
+
+    hour = dt.hour
+    dow = dt.weekday()
 
     amount = transaction["amount"]
     amount_log = np.log1p(amount)

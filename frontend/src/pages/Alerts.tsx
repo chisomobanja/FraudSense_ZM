@@ -70,14 +70,14 @@ export function Alerts() {
       />
 
       {/* Filters */}
-      <div className="flex gap-1 mb-6">
+      <div className="flex gap-px bg-border rounded-sm overflow-hidden mb-8">
         {["", "open", "investigating", "resolved_fraud", "resolved_false_positive"].map((s) => (
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
             className={clsx(
               "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-              statusFilter === s ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
+              statusFilter === s ? "bg-[#1A1A1A] text-white" : "bg-[#F3F4F6] text-text-muted hover:text-text-primary"
             )}
           >
             {s ? s.replace(/_/g, " ") : "All"}
@@ -88,9 +88,9 @@ export function Alerts() {
       {loading ? (
         <PageLoader />
       ) : (
-        <div className="space-y-1">
+        <div>
           {alerts.length === 0 && (
-            <div className="text-center py-16 text-text-muted">
+            <div className="text-center py-20 text-text-muted">
               <AlertTriangle size={32} className="mx-auto mb-3 opacity-30" />
               <p className="font-medium">No alerts found</p>
             </div>
@@ -102,21 +102,21 @@ export function Alerts() {
             const scoreColor = fraudPct >= 85 ? "#E8192C" : fraudPct >= 75 ? "#FF5722" : fraudPct >= 45 ? "#FFB300" : "#00CC6A";
 
             return (
-              <div key={alert.id} className={clsx("overflow-hidden", expanded && "ring-1 ring-fraud")}>
+              <div key={alert.id} className="border-b border-border">
                 {/* Alert header */}
                 <div
-                  className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-elevated transition-colors"
+                  className="flex items-center gap-4 px-6 py-5 cursor-pointer hover:bg-[#F9FAFB] transition-colors"
                   onClick={() => setExpandedId(expanded ? null : alert.id)}
                 >
                   {/* Priority indicator */}
                   <div
-                    className="w-1 self-stretch shrink-0"
+                    className="w-0.5 self-stretch shrink-0"
                     style={{ backgroundColor: alert.priority === 1 ? "#E8192C" : alert.priority === 2 ? "#FF5722" : "#FFB300" }}
                   />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">
                         {ALERT_TYPE_LABELS[alert.alert_type] ?? alert.alert_type}
                       </span>
                       <span className={clsx("text-[10px] font-bold tracking-widest", cfg.color)}>
@@ -131,7 +131,7 @@ export function Alerts() {
                       <p className="font-display text-lg" style={{ color: scoreColor }}>
                         {fraudPct}%
                       </p>
-                      <p className="text-[10px] text-text-muted">fraud score</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">fraud score</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-text-muted">
@@ -144,16 +144,16 @@ export function Alerts() {
 
                 {/* Expanded detail */}
                 {expanded && (
-                  <div className="px-6 pb-5 pt-0">
+                  <div className="px-6 pb-6 pt-1">
                     {alert.description && (
-                      <p className="text-sm text-text-secondary mb-4 mt-4">{alert.description}</p>
+                      <p className="text-sm text-text-secondary mb-5">{alert.description}</p>
                     )}
 
                     {alert.metadata && (
-                      <div className="grid grid-cols-3 gap-3 mb-4">
+                      <div className="grid grid-cols-3 gap-5 mb-5">
                         {Object.entries(alert.metadata).slice(0, 6).map(([k, v]) => (
-                          <div key={k} className="px-3 py-2 border border-border">
-                            <p className="text-[10px] text-text-muted uppercase tracking-wider">{k.replace(/_/g, " ")}</p>
+                          <div key={k}>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">{k.replace(/_/g, " ")}</p>
                             <p className="text-sm text-text-primary font-medium mt-0.5">{String(v)}</p>
                           </div>
                         ))}
@@ -168,7 +168,7 @@ export function Alerts() {
                             onChange={(e) => setResolutionNote(e.target.value)}
                             placeholder="Resolution note (optional)..."
                             rows={2}
-                            className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud resize-none placeholder:text-text-muted"
+                            className="w-full border border-border text-text-primary text-sm px-3 py-2 outline-none focus:border-fraud resize-none placeholder:text-text-muted bg-transparent"
                           />
                           <div className="flex gap-2">
                             <button
@@ -194,7 +194,7 @@ export function Alerts() {
                       ) : (
                         <button
                           onClick={() => setResolving(alert.id)}
-                          className="px-4 py-2 bg-elevated text-text-primary text-xs font-semibold uppercase tracking-wider hover:bg-border transition-colors"
+                          className="px-4 py-2 bg-fraud text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#cc0f22] transition-colors"
                         >
                           Resolve Alert
                         </button>

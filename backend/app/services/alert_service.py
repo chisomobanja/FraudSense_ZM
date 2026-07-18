@@ -2,7 +2,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Dict, Any
 from app.models.alert import Alert, AlertType, AlertStatus
-from app.models.transaction import RiskLevel
+from app.models.technique import FraudTechnique
+from app.ml.technique_mapping import technique_for_alert_type
 import structlog
 
 logger = structlog.get_logger()
@@ -55,9 +56,24 @@ async def create_fraud_alert(
         AlertType.HIGH_RISK_TRANSACTION: f"High-risk transaction: score {scoring_result['fraud_score']:.0%}",
     }
 
+    technique_public_id = technique_for_alert_type(alert_type)
+    technique_db_id = None
+    if technique_public_id:
+        result = await db.execute(
+            select(FraudTechnique.id).where(FraudTechnique.technique_id == technique_public_id)
+        )
+        technique_db_id = result.scalar_one_or_none()
+        if not technique_db_id:
+            logger.warning(
+                "fraud_technique_mapping_missing",
+                alert_type=alert_type.value,
+                technique_id=technique_public_id,
+            )
+
     alert = Alert(
         transaction_id=transaction.id,
         tenant_id=transaction.tenant_id,
+        technique_id=technique_db_id,
         alert_type=alert_type,
         status=AlertStatus.OPEN,
         fraud_score=scoring_result["fraud_score"],

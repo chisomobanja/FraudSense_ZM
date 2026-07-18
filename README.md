@@ -302,8 +302,9 @@ locust -f tests/load/locustfile.py --host http://localhost:8000
 |----------|---------|-------------|
 | `DATABASE_URL` | postgresql+asyncpg://... | Async PostgreSQL URL |
 | `REDIS_URL` | redis://:password@redis:6379/0 | Redis connection |
-| `KAFKA_BOOTSTRAP_SERVERS` | kafka:9092 | Kafka brokers |
+
 | `SECRET_KEY` | (required) | JWT signing key - change in production! |
+| `timestamp` | (optional) | Unix timestamp of the transaction for ML feature extraction |
 | `FRAUD_SCORE_THRESHOLD_HIGH` | 0.75 | Score above which creates alert |
 | `FRAUD_SCORE_THRESHOLD_MEDIUM` | 0.45 | Score for medium risk |
 | `VELOCITY_WINDOW_SECONDS` | 120 | Velocity check window |

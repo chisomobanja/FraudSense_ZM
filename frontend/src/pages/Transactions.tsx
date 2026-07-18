@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { transactionsApi } from "../services/api";
 import { Transaction, RiskLevel, TransactionStatus } from "../types";
 import { Header } from "../components/Layout/Header";
-import { RiskBadge } from "../components/Common/RiskBadge";
 import { ScoreBar } from "../components/Common/ScoreBar";
 import { PageLoader } from "../components/Common/Spinner";
 import { formatDistanceToNow } from "date-fns";
@@ -181,7 +180,6 @@ export function Transactions() {
 
             {scoreResult ? (
               <div className="p-6">
-                {/* Result display */}
                 <div className={clsx(
                   "flex items-center justify-between p-4 mb-4",
                   scoreResult.risk_level === "critical" ? "bg-fraud/10 border border-fraud/30" :
@@ -203,30 +201,30 @@ export function Transactions() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 mb-4">
-                  <div className="p-3 text-center border border-border">
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <div className="p-4 text-center border border-border">
                     <p className="text-text-primary font-display text-lg">{(scoreResult.anomaly_score * 100).toFixed(0)}%</p>
-                    <p className="text-text-muted text-[10px] uppercase tracking-wider mt-0.5">Anomaly</p>
+                    <p className="text-text-muted text-[10px] font-bold uppercase tracking-widest mt-1">Anomaly</p>
                   </div>
-                  <div className="p-3 text-center border border-border">
+                  <div className="p-4 text-center border border-border">
                     <p className="text-text-primary font-display text-lg">{(scoreResult.velocity_score * 100).toFixed(0)}%</p>
-                    <p className="text-text-muted text-[10px] uppercase tracking-wider mt-0.5">Velocity</p>
+                    <p className="text-text-muted text-[10px] font-bold uppercase tracking-widest mt-1">Velocity</p>
                   </div>
-                  <div className="p-3 text-center border border-border">
-                    <p className={clsx("font-semibold text-xs",
+                  <div className="p-4 text-center border border-border">
+                    <p className={clsx("font-display text-lg font-bold",
                       scoreResult.recommended_action === "block" ? "text-fraud" :
                       scoreResult.recommended_action === "review" ? "text-warning" : "text-safe"
                     )}>
                       {scoreResult.recommended_action.toUpperCase()}
                     </p>
-                    <p className="text-text-muted text-[10px] uppercase tracking-wider mt-0.5">Action</p>
+                    <p className="text-text-muted text-[10px] font-bold uppercase tracking-widest mt-1">Action</p>
                   </div>
                 </div>
 
                 {scoreResult.fraud_reasons.length > 0 && (
-                  <div className="mb-5">
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-2">Fraud Signals</p>
-                    <ul className="space-y-1">
+                  <div className="mb-6">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-3">Fraud Signals</p>
+                    <ul className="space-y-2">
                       {scoreResult.fraud_reasons.map((r, i) => (
                         <li key={i} className="flex items-start gap-2 text-xs text-text-secondary">
                           <AlertTriangle size={11} className="text-warning mt-0.5 shrink-0" />
@@ -237,10 +235,10 @@ export function Transactions() {
                   </div>
                 )}
 
-                <div className="flex gap-3">
+                <div className="flex gap-3 pt-2">
                   <button
                     onClick={() => { setScoreResult(null); setForm({ ...EMPTY_FORM }); }}
-                    className="flex-1 py-2.5 bg-elevated text-text-muted text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors"
+                    className="flex-1 py-2.5 bg-elevated text-text-muted text-xs font-semibold uppercase tracking-wider hover:bg-[#F9FAFB] transition-colors"
                   >
                     Score Another
                   </button>
@@ -253,10 +251,10 @@ export function Transactions() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleScore} className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+              <form onSubmit={handleScore} className="p-6 space-y-5">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Sender Account <span className="text-fraud">*</span>
                     </label>
                     <input
@@ -264,11 +262,11 @@ export function Transactions() {
                       onChange={(e) => setForm((f) => ({ ...f, sender_account: e.target.value }))}
                       placeholder="0977123456"
                       required
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-mono"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Receiver Account <span className="text-fraud">*</span>
                     </label>
                     <input
@@ -276,39 +274,39 @@ export function Transactions() {
                       onChange={(e) => setForm((f) => ({ ...f, receiver_account: e.target.value }))}
                       placeholder="0966654321"
                       required
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-mono"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted font-mono"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Sender Name
                     </label>
                     <input
                       value={form.sender_name}
                       onChange={(e) => setForm((f) => ({ ...f, sender_name: e.target.value }))}
                       placeholder="Optional"
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Receiver Name
                     </label>
                     <input
                       value={form.receiver_name}
                       onChange={(e) => setForm((f) => ({ ...f, receiver_name: e.target.value }))}
                       placeholder="Optional"
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-4">
                   <div className="col-span-2">
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Amount <span className="text-fraud">*</span>
                     </label>
                     <input
@@ -319,17 +317,17 @@ export function Transactions() {
                       onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
                       placeholder="e.g. 5000"
                       required
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-mono"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Currency
                     </label>
                     <select
                       value={form.currency}
                       onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))}
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A]"
                     >
                       <option value="ZMW">ZMW</option>
                       <option value="USD">USD</option>
@@ -337,27 +335,27 @@ export function Transactions() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Provider
                     </label>
                     <select
                       value={form.provider}
                       onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))}
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A]"
                     >
                       {PROVIDERS.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Payment Method
                     </label>
                     <select
                       value={form.payment_method}
                       onChange={(e) => setForm((f) => ({ ...f, payment_method: e.target.value }))}
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A]"
                     >
                       {PAYMENT_METHODS.map((m) => (
                         <option key={m} value={m}>{m.replace(/_/g, " ")}</option>
@@ -366,27 +364,27 @@ export function Transactions() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       Merchant Category
                     </label>
                     <select
                       value={form.merchant_category}
                       onChange={(e) => setForm((f) => ({ ...f, merchant_category: e.target.value }))}
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A]"
                     >
                       {MERCHANTS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                       City
                     </label>
                     <select
                       value={form.location_city}
                       onChange={(e) => setForm((f) => ({ ...f, location_city: e.target.value }))}
-                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud"
+                      className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A]"
                     >
                       {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -394,30 +392,30 @@ export function Transactions() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                     IP Address <span className="text-text-muted font-normal">(optional)</span>
                   </label>
                   <input
                     value={form.ip_address}
                     onChange={(e) => setForm((f) => ({ ...f, ip_address: e.target.value }))}
                     placeholder="e.g. 196.43.12.5"
-                    className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-mono"
+                    className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-widest text-text-muted mb-1.5">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1.5">
                     External Reference ID <span className="text-text-muted font-normal">(optional)</span>
                   </label>
                   <input
                     value={form.external_id}
                     onChange={(e) => setForm((f) => ({ ...f, external_id: e.target.value }))}
                     placeholder="Your system's transaction ID"
-                    className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-mono"
+                    className="w-full bg-elevated text-text-primary text-sm px-3 py-2 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted font-mono"
                   />
                 </div>
 
-                <div className="flex items-center gap-6">
+                <div className="flex items-center gap-6 pt-1">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -453,7 +451,7 @@ export function Transactions() {
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="px-4 py-2.5 bg-elevated text-text-muted text-xs font-semibold uppercase tracking-wider hover:text-text-primary transition-colors"
+                    className="px-4 py-2.5 bg-elevated text-text-muted text-xs font-semibold uppercase tracking-wider hover:bg-[#F9FAFB] transition-colors"
                   >
                     Cancel
                   </button>
@@ -465,30 +463,32 @@ export function Transactions() {
       )}
 
       {/* Filters */}
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex items-center gap-3 mb-8">
         <div className="relative flex-1 max-w-xs">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search account, provider..."
-            className="w-full bg-elevated text-text-primary text-sm pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted"
+            className="w-full bg-elevated text-text-primary text-sm pl-9 pr-4 py-2.5 outline-none border border-border focus:border-[#1A1A1A] placeholder:text-text-muted"
           />
         </div>
-        <div className="flex items-center gap-1">
-          <Filter size={13} className="text-text-muted" />
-          {(["", "critical", "high", "medium", "low"] as const).map((r) => (
-            <button
-              key={r}
-              onClick={() => { setRiskFilter(r); setPage(0); }}
-              className={clsx(
-                "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-                riskFilter === r ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
-              )}
-            >
-              {r || "All"}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <Filter size={14} className="text-text-muted shrink-0" />
+          <div className="flex gap-px bg-border rounded-sm overflow-hidden">
+            {(["", "critical", "high", "medium", "low"] as const).map((r) => (
+              <button
+                key={r}
+                onClick={() => { setRiskFilter(r); setPage(0); }}
+                className={clsx(
+                  "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                  riskFilter === r ? "bg-[#F3F4F6] text-text-primary" : "bg-elevated text-text-muted hover:bg-[#F9FAFB]"
+                )}
+              >
+                {r || "All"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -514,63 +514,64 @@ export function Transactions() {
         </div>
       ) : (
         <>
-          <div className="overflow-hidden border border-border">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  {["Time", "Amount", "Sender", "Receiver", "Provider", "Fraud Score", "Risk", "Status", "Latency"].map((h) => (
-                    <th key={h} className="text-left px-4 py-3 text-[10px] font-semibold uppercase tracking-widest text-text-muted">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((tx, i) => (
-                  <tr
-                    key={tx.id}
-                    className={clsx(
-                      "border-b border-border-subtle hover:bg-elevated transition-colors",
-                      i % 2 === 0 ? "" : "bg-[#0e0e0e]"
-                    )}
-                  >
-                    <td className="px-4 py-3 text-xs text-text-muted">
-                      {formatDistanceToNow(new Date(tx.created_at), { addSuffix: true })}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="font-display text-text-primary">
-                        {tx.amount.toLocaleString("en-ZM", { maximumFractionDigits: 0 })}
-                      </span>
-                      <span className="text-text-muted text-xs ml-1">{tx.currency}</span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.sender_account}</td>
-                    <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.receiver_account}</td>
-                    <td className="px-4 py-3 text-xs text-text-muted uppercase font-semibold">{tx.provider ?? "-"}</td>
-                    <td className="px-4 py-3 w-32">
-                      <ScoreBar score={tx.fraud_score ?? 0} />
-                    </td>
-                    <td className="px-4 py-3">
-                      {tx.risk_level ? <RiskBadge level={tx.risk_level} /> : <span className="text-text-muted text-xs">-</span>}
-                    </td>
-                    <td className={clsx("px-4 py-3 text-xs font-semibold uppercase", STATUS_STYLES[tx.status] ?? "text-text-muted")}>
-                      {tx.status.replace(/_/g, " ")}
-                    </td>
-                    <td className="px-4 py-3 text-xs font-display text-text-muted">
-                      {tx.processing_time_ms ? `${tx.processing_time_ms}ms` : "-"}
-                    </td>
-                  </tr>
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-border">
+                {["Time", "Amount", "Sender", "Receiver", "Provider", "Fraud Score", "Risk", "Status", "Latency"].map((h) => (
+                  <th key={h} className="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-text-muted">
+                    {h}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((tx) => (
+                <tr
+                  key={tx.id}
+                  className="border-b border-border-subtle hover:bg-[#F9FAFB]"
+                >
+                  <td className="px-4 py-3 text-xs text-text-muted">
+                    {formatDistanceToNow(new Date(tx.created_at), { addSuffix: true })}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="font-display text-text-primary">
+                      {tx.amount.toLocaleString("en-ZM", { maximumFractionDigits: 0 })}
+                    </span>
+                    <span className="text-text-muted text-xs ml-1">{tx.currency}</span>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.sender_account}</td>
+                  <td className="px-4 py-3 text-xs text-text-secondary font-mono">{tx.receiver_account}</td>
+                  <td className="px-4 py-3 text-xs text-text-muted uppercase font-semibold">{tx.provider ?? "-"}</td>
+                  <td className="px-4 py-3 w-32">
+                    <ScoreBar score={tx.fraud_score ?? 0} />
+                  </td>
+                  <td className="px-4 py-3">
+                    {tx.risk_level ? (
+                      <span className={clsx("text-xs font-semibold", riskColor[tx.risk_level])}>
+                        {tx.risk_level.toUpperCase()}
+                      </span>
+                    ) : (
+                      <span className="text-text-muted text-xs">-</span>
+                    )}
+                  </td>
+                  <td className={clsx("px-4 py-3 text-xs font-semibold uppercase", STATUS_STYLES[tx.status] ?? "text-text-muted")}>
+                    {tx.status.replace(/_/g, " ")}
+                  </td>
+                  <td className="px-4 py-3 text-xs font-display text-text-muted">
+                    {tx.processing_time_ms ? `${tx.processing_time_ms}ms` : "-"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-          <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center justify-between mt-6">
             <span className="text-text-muted text-xs">{filtered.length} transactions</span>
             <div className="flex gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
-                className="px-4 py-2 bg-elevated text-xs font-semibold text-text-muted hover:text-text-primary disabled:opacity-30 transition-colors"
+                className="px-4 py-2 bg-elevated text-xs font-semibold text-text-muted hover:bg-[#F9FAFB] disabled:opacity-30 transition-colors"
               >
                 Previous
               </button>
@@ -578,7 +579,7 @@ export function Transactions() {
               <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={filtered.length < PAGE_SIZE}
-                className="px-4 py-2 bg-elevated text-xs font-semibold text-text-muted hover:text-text-primary disabled:opacity-30 transition-colors"
+                className="px-4 py-2 bg-elevated text-xs font-semibold text-text-muted hover:bg-[#F9FAFB] disabled:opacity-30 transition-colors"
               >
                 Next
               </button>

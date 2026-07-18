@@ -282,6 +282,7 @@ export function CommunityReport() {
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
                   <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>
               <div>

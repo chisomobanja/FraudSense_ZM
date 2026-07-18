@@ -7,6 +7,9 @@ from app.models.entity import Entity, EntityType, EntityRelationship
 from app.models.audit import AuditLog
 from app.models.community import ScamReport, ReportCategory, ReportStatus, BusinessApiKey, ApiKeyTier
 from app.models.screenshot_sample import ScreenshotSample, ScreenshotStatus
+from app.models.technique import FraudTactic, FraudTechnique, FraudTechniqueDetection, TechniqueStatus
+from app.models.subscription import SubscriptionPlan, SubscriptionTier, SubscriptionStatus, TenantSubscription
+from app.models.training import TrainingBatch, TrainingBatchStatus, TrainingSample
 
 __all__ = [
     "User", "UserRole",
@@ -19,4 +22,7 @@ __all__ = [
     "ScamReport", "ReportCategory", "ReportStatus",
     "BusinessApiKey", "ApiKeyTier",
     "ScreenshotSample", "ScreenshotStatus",
+    "FraudTactic", "FraudTechnique", "FraudTechniqueDetection", "TechniqueStatus",
+    "SubscriptionPlan", "SubscriptionTier", "SubscriptionStatus", "TenantSubscription",
+    "TrainingBatch", "TrainingBatchStatus", "TrainingSample",
 ]

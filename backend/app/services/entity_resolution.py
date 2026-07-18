@@ -14,6 +14,7 @@ async def upsert_entity(
     external_id: str,
     display_name: Optional[str] = None,
     attributes: Optional[dict] = None,
+    adjust_volume: float = 0.0,
 ) -> Entity:
     result = await db.execute(
         select(Entity).where(
@@ -24,6 +25,7 @@ async def upsert_entity(
 
     if entity:
         entity.transaction_count += 1
+        entity.total_volume += adjust_volume
         if display_name:
             entity.display_name = display_name
     else:
@@ -33,6 +35,7 @@ async def upsert_entity(
             display_name=display_name,
             attributes=attributes or {},
             transaction_count=1,
+            total_volume=adjust_volume,
         )
         db.add(entity)
 
@@ -58,7 +61,9 @@ async def link_entities(
     )
     existing = result.scalar_one_or_none()
 
-    if not existing:
+    if existing:
+        existing.strength = min(existing.strength + strength * 0.1, 1.0)
+    else:
         rel = EntityRelationship(
             source_entity_id=source_id,
             target_entity_id=target_id,
@@ -66,7 +71,7 @@ async def link_entities(
             strength=strength,
         )
         db.add(rel)
-        await db.flush()
+    await db.flush()
 
 
 async def resolve_transaction_entities(db: AsyncSession, transaction: Transaction):
@@ -75,6 +80,7 @@ async def resolve_transaction_entities(db: AsyncSession, transaction: Transactio
         EntityType.ACCOUNT,
         transaction.sender_account,
         display_name=transaction.sender_name,
+        adjust_volume=transaction.amount,
     )
     receiver_entity = await upsert_entity(
         db,
@@ -82,8 +88,6 @@ async def resolve_transaction_entities(db: AsyncSession, transaction: Transactio
         transaction.receiver_account,
         display_name=transaction.receiver_name,
     )
-    sender_entity.total_volume += transaction.amount
-    receiver_entity.total_volume += transaction.amount
 
     await link_entities(db, sender_entity.id, receiver_entity.id, "transacts_with", 1.0)
 

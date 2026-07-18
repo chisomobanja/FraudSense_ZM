@@ -12,12 +12,15 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1 import (
     alerts,
     auth,
+    billing,
     cases,
     community,
     dashboard,
     entities,
     models,
+    research,
     screenshots,
+    training,
     transactions,
     users,
     websocket_routes,
@@ -60,6 +63,9 @@ def _versioned_routers() -> Iterable:
         users.router,
         community.router,
         screenshots.router,
+        research.router,
+        billing.router,
+        training.router,
     )
 
 

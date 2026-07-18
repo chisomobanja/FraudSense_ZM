@@ -11,6 +11,10 @@ from app.services.fraud_scoring import score_transaction
 from app.services.alert_service import create_fraud_alert
 from app.services.entity_resolution import resolve_transaction_entities
 from app.services.community_intelligence import check_community_reports
+from app.ml.impossible_travel import detect_impossible_travel
+from app.ml.cash_out_detector import detect_cash_out
+from app.ml.merchant_collusion import detect_merchant_collusion
+from app.ml.temporal_detector import detect_temporal_pattern
 from app.core.auth import get_current_user
 from app.core.websocket import ws_manager
 from app.config import settings
@@ -35,6 +39,55 @@ async def score_single_transaction(
         receiver_account=tx_data.get("receiver_account", ""),
     )
     tx_data["_community_flags"] = community_flags
+
+    # Run gap technique detectors (FZ-T024, FZ-T035, FZ-T052, FZ-T053)
+    gap_flags = {}
+    impossible_score, impossible_reasons = await detect_impossible_travel(
+        db, tx_data.get("sender_account", ""),
+        tx_data.get("latitude"), tx_data.get("longitude"),
+    )
+    if impossible_score > 0:
+        gap_flags["impossible_travel"] = {
+            "score": impossible_score, "reasons": impossible_reasons,
+            "boost": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST,
+            "floor": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
+        }
+
+    cash_out_score, cash_out_reasons = await detect_cash_out(
+        db, tx_data.get("sender_account", ""),
+        tx_data.get("receiver_account", ""),
+        tx_data.get("amount", 0), tx_data.get("merchant_category"),
+    )
+    if cash_out_score > 0:
+        gap_flags["cash_out"] = {
+            "score": cash_out_score, "reasons": cash_out_reasons,
+            "boost": settings.GAP_DETECTOR_CASH_OUT_BOOST,
+            "floor": settings.GAP_DETECTOR_CASH_OUT_FLOOR,
+        }
+
+    merchant_score, merchant_reasons = await detect_merchant_collusion(
+        db, tx_data.get("sender_account", ""),
+        tx_data.get("receiver_account", ""),
+        tx_data.get("merchant_category"), tx_data.get("amount", 0),
+    )
+    if merchant_score > 0:
+        gap_flags["merchant_collusion"] = {
+            "score": merchant_score, "reasons": merchant_reasons,
+            "boost": settings.GAP_DETECTOR_MERCHANT_COLLUSION_BOOST,
+            "floor": settings.GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR,
+        }
+
+    temporal_score, temporal_reasons = await detect_temporal_pattern(
+        db, tx_data.get("sender_account", ""), tx_data.get("amount", 0),
+    )
+    if temporal_score > 0:
+        gap_flags["temporal_pattern"] = {
+            "score": temporal_score, "reasons": temporal_reasons,
+            "boost": settings.GAP_DETECTOR_TEMPORAL_PATTERN_BOOST,
+            "floor": settings.GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR,
+        }
+
+    tx_data["_gap_flags"] = gap_flags
 
     scoring = await score_transaction(tx_data)
 
@@ -103,6 +156,55 @@ async def batch_score(
             receiver_account=tx_data.get("receiver_account", ""),
         )
         tx_data["_community_flags"] = community_flags
+
+        gap_flags = {}
+        impossible_score, impossible_reasons = await detect_impossible_travel(
+            db, tx_data.get("sender_account", ""),
+            tx_data.get("latitude"), tx_data.get("longitude"),
+        )
+        if impossible_score > 0:
+            gap_flags["impossible_travel"] = {
+                "score": impossible_score, "reasons": impossible_reasons,
+                "boost": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST,
+                "floor": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
+            }
+
+        cash_out_score, cash_out_reasons = await detect_cash_out(
+            db, tx_data.get("sender_account", ""),
+            tx_data.get("receiver_account", ""),
+            tx_data.get("amount", 0), tx_data.get("merchant_category"),
+        )
+        if cash_out_score > 0:
+            gap_flags["cash_out"] = {
+                "score": cash_out_score, "reasons": cash_out_reasons,
+                "boost": settings.GAP_DETECTOR_CASH_OUT_BOOST,
+                "floor": settings.GAP_DETECTOR_CASH_OUT_FLOOR,
+            }
+
+        merchant_score, merchant_reasons = await detect_merchant_collusion(
+            db, tx_data.get("sender_account", ""),
+            tx_data.get("receiver_account", ""),
+            tx_data.get("merchant_category"), tx_data.get("amount", 0),
+        )
+        if merchant_score > 0:
+            gap_flags["merchant_collusion"] = {
+                "score": merchant_score, "reasons": merchant_reasons,
+                "boost": settings.GAP_DETECTOR_MERCHANT_COLLUSION_BOOST,
+                "floor": settings.GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR,
+            }
+
+        temporal_score, temporal_reasons = await detect_temporal_pattern(
+            db, tx_data.get("sender_account", ""), tx_data.get("amount", 0),
+        )
+        if temporal_score > 0:
+            gap_flags["temporal_pattern"] = {
+                "score": temporal_score, "reasons": temporal_reasons,
+                "boost": settings.GAP_DETECTOR_TEMPORAL_PATTERN_BOOST,
+                "floor": settings.GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR,
+            }
+
+        tx_data["_gap_flags"] = gap_flags
+
         scoring = await score_transaction(tx_data)
 
         transaction = Transaction(

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudSense ZM</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app" class="w-[380px] min-h-[400px] bg-[#0E0E0E] text-[#E5E5E5] font-sans">
+    <!-- Header -->
+    <header class="px-4 py-3 border-b border-[#222] flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-base tracking-wide">FRAUDSENSE<span class="text-[#E8192C]"> ZM</span></span>
+      </div>
+      <button id="settingsBtn" class="text-[#888] hover:text-[#E5E5E5] text-lg leading-none" title="Settings">⚙</button>
+    </header>
+
+    <!-- Main: Lookup -->
+    <div id="lookupView" class="p-4">
+      <label class="text-[10px] font-bold uppercase tracking-widest text-[#888] mb-2 block">Phone Number Lookup</label>
+      <div class="flex gap-2 mb-4">
+        <input
+          id="phoneInput"
+          type="text"
+          placeholder="+260971234567"
+          class="flex-1 bg-[#1A1A1A] border border-[#333] px-3 py-2.5 text-sm text-[#E5E5E5] outline-none focus:border-[#E8192C]"
+        />
+        <button id="lookupBtn" class="px-4 py-2.5 bg-[#E8192C] text-white text-xs font-bold hover:bg-[#cc0f22] transition-colors">
+          Lookup
+        </button>
+      </div>
+
+      <!-- Result card -->
+      <div id="resultCard" class="hidden">
+        <div id="resultLoading" class="text-center py-6">
+          <div class="spinner mx-auto mb-2"></div>
+          <p class="text-xs text-[#888]">Looking up number...</p>
+        </div>
+        <div id="resultContent" class="hidden">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="mt-4 pt-4 border-t border-[#222]">
+        <p class="text-[9px] font-bold uppercase tracking-widest text-[#888] mb-2">Quick Actions</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="quickLookupClipboard" class="py-2 bg-[#1A1A1A] border border-[#333] text-[10px] font-bold uppercase tracking-wider text-[#888] hover:text-[#E5E5E5] transition-colors">
+            📋 Paste & Lookup
+          </button>
+          <button id="quickReport" class="py-2 bg-[#1A1A1A] border border-[#333] text-[10px] font-bold uppercase tracking-wider text-[#888] hover:text-[#E5E5E5] transition-colors">
+            🚨 Report a Scam
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 text-center">
+        <a href="https://fraudsense.zm/community/api" target="_blank" class="text-[10px] text-[#888] hover:text-[#E8192C] underline">
+          Get an API key →
+        </a>
+      </div>
+    </div>
+
+    <!-- Settings view -->
+    <div id="settingsView" class="hidden p-4">
+      <label class="text-[10px] font-bold uppercase tracking-widest text-[#888] mb-2 block">API Key</label>
+      <p class="text-[11px] text-[#888] mb-3">Enter your FraudSense API key to enable lookups. Get one free at fraudsense.zm</p>
+      <input
+        id="apiKeyInput"
+        type="text"
+        placeholder="fs_your_api_key_here"
+        class="w-full bg-[#1A1A1A] border border-[#333] px-3 py-2.5 text-sm text-[#E5E5E5] outline-none focus:border-[#E8192C] mb-3"
+      />
+      <div class="flex gap-2">
+        <button id="saveApiKeyBtn" class="flex-1 py-2.5 bg-[#E8192C] text-white text-[10px] font-bold uppercase tracking-wider hover:bg-[#cc0f22] transition-colors">
+          Save Key
+        </button>
+        <button id="clearApiKeyBtn" class="py-2.5 px-4 border border-[#333] text-[10px] font-bold uppercase tracking-wider text-[#888] hover:text-[#E5E5E5] transition-colors">
+          Clear
+        </button>
+        <button id="backBtn" class="py-2.5 px-4 border border-[#333] text-[10px] font-bold uppercase tracking-wider text-[#888] hover:text-[#E5E5E5] transition-colors">
+          ← Back
+        </button>
+      </div>
+      <p id="apiKeyStatus" class="text-[10px] mt-2 hidden"></p>
+    </div>
+
+    <!-- Footer -->
+    <footer class="px-4 py-2 border-t border-[#222] text-[9px] text-[#555] text-center">
+      Powered by FraudSense ZM — Community-powered scam intelligence
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

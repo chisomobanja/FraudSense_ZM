@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import numpy as np
 import networkx as nx
 import joblib
@@ -46,6 +47,12 @@ class GraphAnalyzer:
 
         self.graph.nodes[sender]["total_sent"] = self.graph.nodes[sender].get("total_sent", 0) + amount
         self.graph.nodes[receiver]["total_received"] = self.graph.nodes[receiver].get("total_received", 0) + amount
+
+        self._last_tx_time = getattr(self, "_last_tx_time", 0)
+        now = time.time()
+        if now - self._last_tx_time > 60:
+            self.save()
+            self._last_tx_time = now
 
     def score_account(self, account: str) -> Tuple[float, List[str]]:
         if not self.is_loaded or account not in self.graph:

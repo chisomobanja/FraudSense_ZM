@@ -1,6 +1,11 @@
 from pydantic_settings import BaseSettings
 from typing import List, Optional
-import os
+
+
+INSECURE_SECRET_KEYS = {
+    "supersecretkey_change_in_production",
+    "supersecretkey_change_in_production_please",
+}
 
 
 class Settings(BaseSettings):
@@ -8,12 +13,10 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
 
-    DATABASE_URL: Optional[str] = None
+    DATABASE_URL: str = "sqlite+aiosqlite:///./fraudsense_dev.db"
     DATABASE_SYNC_URL: Optional[str] = None
 
     REDIS_URL: Optional[str] = None
-    KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
-    KAFKA_TOPIC_TRANSACTIONS: str = "transactions"
 
     SECRET_KEY: str = "supersecretkey_change_in_production"
     ALGORITHM: str = "HS256"
@@ -28,11 +31,12 @@ class Settings(BaseSettings):
     FRAUD_SCORE_THRESHOLD_MEDIUM: float = 0.45
 
     # Model fail-safe defaults (when models cannot load)
-    FRAUD_CLASSIFIER_FAIL_SCORE: float = 0.85
-    ANOMALY_DETECTOR_FAIL_SCORE: float = 0.7
-    BEHAVIORAL_MODEL_FAIL_SCORE: float = 0.5
-    VELOCITY_ENGINE_FAIL_SCORE: float = 0.5
-    GRAPH_ANALYZER_FAIL_SCORE: float = 0.3
+    # Set low so a broken pipeline doesn't falsely flag all traffic
+    FRAUD_CLASSIFIER_FAIL_SCORE: float = 0.0
+    ANOMALY_DETECTOR_FAIL_SCORE: float = 0.0
+    BEHAVIORAL_MODEL_FAIL_SCORE: float = 0.0
+    VELOCITY_ENGINE_FAIL_SCORE: float = 0.0
+    GRAPH_ANALYZER_FAIL_SCORE: float = 0.0
 
     # Scoring engine weights (must sum to 1.0)
     SCORE_WEIGHT_CLASSIFIER: float = 0.45
@@ -49,6 +53,16 @@ class Settings(BaseSettings):
     # Community intelligence scoring
     COMMUNITY_VERIFIED_MATCH_BOOST: float = 0.45
     COMMUNITY_VERIFIED_MATCH_FLOOR: float = 0.76
+
+    # Gap detector scores (applied as boost after weighted ensemble)
+    GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST: float = 0.35
+    GAP_DETECTOR_CASH_OUT_BOOST: float = 0.30
+    GAP_DETECTOR_MERCHANT_COLLUSION_BOOST: float = 0.30
+    GAP_DETECTOR_TEMPORAL_PATTERN_BOOST: float = 0.25
+    GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR: float = 0.0
+    GAP_DETECTOR_CASH_OUT_FLOOR: float = 0.0
+    GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR: float = 0.0
+    GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR: float = 0.0
 
     # Velocity engine rules (JSON string: [{"name": "...", "max_count": N, "window_sec": S, "score": 0.X, "reason": "..."}])
     VELOCITY_RULES: str = '[{"name": "5_in_2min", "max_count": 5, "window_sec": 120, "score": 0.9, "reason": "5+ transactions in 2 minutes"}, {"name": "10_in_10min", "max_count": 10, "window_sec": 600, "score": 0.7, "reason": "10+ transactions in 10 minutes"}, {"name": "3_large_in_1hr", "max_count": 3, "window_sec": 3600, "score": 0.8, "reason": "3+ large transactions in 1 hour", "amount_threshold": 5000}, {"name": "20_in_1hr", "max_count": 20, "window_sec": 3600, "score": 0.6, "reason": "20+ transactions in 1 hour"}, {"name": "50_in_24hr", "max_count": 50, "window_sec": 86400, "score": 0.5, "reason": "50+ transactions in 24 hours"}]'
@@ -92,3 +106,9 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+if settings.ENVIRONMENT == "production":
+    if settings.SECRET_KEY in INSECURE_SECRET_KEYS:
+        raise ValueError("SECRET_KEY must be set to a strong unique value in production")
+    if "*" in settings.cors_origins_list:
+        raise ValueError("CORS_ORIGINS must not contain '*' in production")

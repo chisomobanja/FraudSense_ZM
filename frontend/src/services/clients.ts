@@ -114,6 +114,44 @@ export function createCommunityApi(api: AxiosInstance) {
   };
 }
 
+export function createResearchApi(api: AxiosInstance) {
+  return {
+    matrix: () => api.get("/research/matrix"),
+    tactics: () => api.get("/research/tactics"),
+    technique: (id: string) => api.get(`/research/techniques/${id}`),
+  };
+}
+
+export function createBillingApi(api: AxiosInstance) {
+  return {
+    plans: () => api.get("/billing/plans"),
+    subscription: () => api.get("/billing/subscription"),
+    checkout: (tier: string) => api.post("/billing/checkout", { tier }),
+    portal: () => api.post("/billing/portal"),
+    updateBillingInfo: (data: { billing_email: string }) => api.patch("/billing/billing-info", data),
+    cancel: () => api.post("/billing/cancel"),
+  };
+}
+
+export function createTrainingApi(api: AxiosInstance) {
+  return {
+    overview: () => api.get("/training/overview"),
+    upload: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api.post("/training/upload", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+    },
+    confirm: (batchId: string, data: { column_mapping: Record<string, string>; trigger_retrain?: boolean }) =>
+      api.post(`/training/${batchId}/confirm`, data),
+    batches: (params?: { skip?: number; limit?: number }) =>
+      api.get("/training/batches", { params }),
+    getBatch: (batchId: string) => api.get(`/training/batches/${batchId}`),
+    downloadSample: () => `${import.meta.env.VITE_API_URL || ""}/api/v1/training/sample`,
+  };
+}
+
 export function createScreenshotsApi(api: AxiosInstance) {
   return {
     upload: (file: File, notes?: string) => {

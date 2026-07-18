@@ -92,9 +92,9 @@ export function CommunityOps() {
       {loading ? (
         <PageLoader />
       ) : (
-        <div className="intel-page">
+        <div className="px-6 py-6 space-y-6">
           {stats && (
-            <div className="grid grid-cols-2 xl:grid-cols-6 gap-3">
+            <div className="flex border border-border">
               <StatCard label="Total Reports" value={stats.total_reports} icon={<ShieldAlert size={14} />} />
               <StatCard label="Pending" value={stats.pending_reports} icon={<Clock3 size={14} />} accent="text-warning" />
               <StatCard label="Verified" value={stats.verified_reports} icon={<CheckCircle2 size={14} />} accent="text-safe" />
@@ -105,20 +105,20 @@ export function CommunityOps() {
           )}
 
           <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4">
-            <div className="intel-card overflow-hidden">
-              <div className="intel-card-header">
+            <div className="border border-border">
+              <div className="px-5 py-4 border-b border-border flex items-center justify-between">
                 <div>
-                  <p className="intel-label">Moderation Queue</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Moderation Queue</p>
                   <p className="text-[12px] text-text-secondary mt-1">Analyst-reviewed public intelligence pipeline</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-px bg-border rounded-sm overflow-hidden">
                   {["pending", "verified", "rejected"].map((status) => (
                     <button
                       key={status}
                       onClick={() => setStatusFilter(status)}
                       className={clsx(
                         "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
-                        statusFilter === status ? "bg-fraud text-white" : "bg-elevated text-text-muted hover:text-text-primary"
+                        statusFilter === status ? "bg-fraud text-white" : "bg-white text-text-muted hover:text-text-primary"
                       )}
                     >
                       {status}
@@ -139,8 +139,8 @@ export function CommunityOps() {
                     key={report.id}
                     onClick={() => setSelectedId(report.id)}
                     className={clsx(
-                      "w-full text-left px-4 py-4 border-b border-border-subtle transition-colors",
-                      selectedId === report.id ? "bg-elevated" : "hover:bg-elevated/70"
+                      "w-full text-left px-5 py-4 border-b border-border transition-colors",
+                      selectedId === report.id ? "bg-[#F9FAFB]" : "hover:bg-[#F9FAFB]"
                     )}
                   >
                     <div className="flex items-center justify-between gap-3 mb-2">
@@ -160,16 +160,16 @@ export function CommunityOps() {
             </div>
 
             <div className="space-y-4">
-              <div className="intel-card overflow-hidden">
+              <div className="border border-border">
                 {!selectedReport ? (
                   <div className="p-10 text-center text-text-muted">
                     Select a report to open the review panel.
                   </div>
                 ) : (
                   <>
-                    <div className="intel-card-header">
+                    <div className="px-5 py-4 border-b border-border flex items-center justify-between">
                       <div>
-                        <p className="intel-label">Review Detail Panel</p>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Review Detail Panel</p>
                         <h2 className="text-xl text-text-primary font-semibold mt-2">{selectedReport.phone_number}</h2>
                         <p className="text-[12px] text-text-muted uppercase tracking-wider mt-1">
                           {selectedReport.category.replace(/_/g, " ")}
@@ -181,7 +181,7 @@ export function CommunityOps() {
                     </div>
 
                     <div className="p-5 space-y-5">
-                      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                      <div className="flex border border-border">
                         <PanelMetric icon={FileSearch} label="Evidence Links" value={selectedReport.evidence_urls?.length ?? 0} />
                         <PanelMetric icon={MessageSquare} label="Community Votes" value={selectedReport.upvotes} />
                         <PanelMetric icon={Clock3} label="Age" value={formatDistanceToNow(new Date(selectedReport.created_at), { addSuffix: true })} />
@@ -190,81 +190,97 @@ export function CommunityOps() {
 
                       <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-4">
                         <div className="space-y-4">
-                          <div className="intel-card p-4">
-                            <p className="intel-label mb-3">Narrative</p>
-                            <p className="text-sm text-text-secondary leading-relaxed">{selectedReport.description}</p>
+                          <div className="border border-border">
+                            <div className="px-5 py-4 border-b border-border">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Narrative</p>
+                            </div>
+                            <div className="p-5">
+                              <p className="text-sm text-text-secondary leading-relaxed">{selectedReport.description}</p>
+                            </div>
                           </div>
 
-                          <div className="intel-card p-4">
-                            <p className="intel-label mb-3">Reviewer Notes</p>
-                            <textarea
-                              value={reviewNotes[selectedReport.id] ?? selectedReport.review_notes ?? ""}
-                              onChange={(e) => setReviewNotes((prev) => ({ ...prev, [selectedReport.id]: e.target.value }))}
-                              rows={5}
-                              placeholder="Add internal review notes"
-                              className="w-full bg-elevated border border-border px-3 py-2 text-sm text-text-primary outline-none focus:border-fraud resize-none"
-                            />
-                            <div className="flex gap-2 mt-4">
-                              <button
-                                onClick={() => reviewReport(selectedReport.id, "verified")}
-                                disabled={reviewingId === selectedReport.id}
-                                className="px-4 py-2 text-xs font-semibold bg-safe text-black hover:opacity-90 disabled:opacity-50"
-                              >
-                                Verify
-                              </button>
-                              <button
-                                onClick={() => reviewReport(selectedReport.id, "rejected")}
-                                disabled={reviewingId === selectedReport.id}
-                                className="px-4 py-2 text-xs font-semibold bg-fraud text-white hover:opacity-90 disabled:opacity-50"
-                              >
-                                Reject
-                              </button>
+                          <div className="border border-border">
+                            <div className="px-5 py-4 border-b border-border">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Reviewer Notes</p>
+                            </div>
+                            <div className="p-5">
+                              <textarea
+                                value={reviewNotes[selectedReport.id] ?? selectedReport.review_notes ?? ""}
+                                onChange={(e) => setReviewNotes((prev) => ({ ...prev, [selectedReport.id]: e.target.value }))}
+                                rows={5}
+                                placeholder="Add internal review notes"
+                                className="w-full bg-white border border-border px-3 py-2 text-sm text-text-primary outline-none focus:border-[#1A1A1A] resize-none"
+                              />
+                              <div className="flex gap-2 mt-4">
+                                <button
+                                  onClick={() => reviewReport(selectedReport.id, "verified")}
+                                  disabled={reviewingId === selectedReport.id}
+                                  className="px-4 py-2 text-xs font-semibold bg-safe text-black hover:opacity-90 disabled:opacity-50"
+                                >
+                                  Verify
+                                </button>
+                                <button
+                                  onClick={() => reviewReport(selectedReport.id, "rejected")}
+                                  disabled={reviewingId === selectedReport.id}
+                                  className="px-4 py-2 text-xs font-semibold bg-fraud text-white hover:opacity-90 disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
 
                         <div className="space-y-4">
-                          <div className="intel-card p-4">
-                            <p className="intel-label mb-3">Evidence Preview</p>
-                            {selectedReport.evidence_description && (
-                              <p className="text-sm text-text-secondary mb-3">
-                                {selectedReport.evidence_description}
-                              </p>
-                            )}
-                            {!!selectedReport.evidence_urls?.length ? (
-                              <div className="space-y-2">
-                                {selectedReport.evidence_urls.map((url) => (
-                                  <a
-                                    key={url}
-                                    href={`${BASE}${url}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex items-center justify-between gap-3 bg-elevated px-3 py-2 text-xs text-info hover:text-text-primary"
-                                  >
-                                    <span className="truncate">View uploaded evidence</span>
-                                    <ExternalLink size={12} />
-                                  </a>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="text-sm text-text-muted">No evidence files attached.</p>
-                            )}
+                          <div className="border border-border">
+                            <div className="px-5 py-4 border-b border-border">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Evidence Preview</p>
+                            </div>
+                            <div className="p-5">
+                              {selectedReport.evidence_description && (
+                                <p className="text-sm text-text-secondary mb-3">
+                                  {selectedReport.evidence_description}
+                                </p>
+                              )}
+                              {!!selectedReport.evidence_urls?.length ? (
+                                <div className="space-y-2">
+                                  {selectedReport.evidence_urls.map((url) => (
+                                    <a
+                                      key={url}
+                                      href={`${BASE}${url}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs text-info hover:text-text-primary border border-border"
+                                    >
+                                      <span className="truncate">View uploaded evidence</span>
+                                      <ExternalLink size={12} />
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-sm text-text-muted">No evidence files attached.</p>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="intel-card p-4">
-                            <p className="intel-label mb-3">Submission Metadata</p>
-                            <div className="space-y-2 text-sm">
-                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
-                                <span className="text-text-muted">Reporter Email</span>
-                                <span className="text-text-primary">{selectedReport.reporter_email ?? "Not provided"}</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
-                                <span className="text-text-muted">Created</span>
-                                <span className="text-text-primary">{new Date(selectedReport.created_at).toLocaleString()}</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-3 bg-elevated px-3 py-2">
-                                <span className="text-text-muted">Votes</span>
-                                <span className="text-text-primary">{selectedReport.upvotes}</span>
+                          <div className="border border-border">
+                            <div className="px-5 py-4 border-b border-border">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Submission Metadata</p>
+                            </div>
+                            <div className="p-5">
+                              <div className="text-sm">
+                                <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
+                                  <span className="text-text-muted">Reporter Email</span>
+                                  <span className="text-text-primary">{selectedReport.reporter_email ?? "Not provided"}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
+                                  <span className="text-text-muted">Created</span>
+                                  <span className="text-text-primary">{new Date(selectedReport.created_at).toLocaleString()}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 px-3 py-2">
+                                  <span className="text-text-muted">Votes</span>
+                                  <span className="text-text-primary">{selectedReport.upvotes}</span>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -275,10 +291,10 @@ export function CommunityOps() {
                 )}
               </div>
 
-              <div className="intel-card overflow-hidden">
-                <div className="intel-card-header">
+              <div className="border border-border">
+                <div className="px-5 py-4 border-b border-border">
                   <div>
-                    <p className="intel-label">Business API Keys</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Business API Keys</p>
                     <p className="text-[12px] text-text-secondary mt-1">Monitor customer access and usage ceilings.</p>
                   </div>
                 </div>
@@ -295,7 +311,7 @@ export function CommunityOps() {
                     </thead>
                     <tbody>
                       {keys.map((key) => (
-                        <tr key={key.id} className="border-b border-border-subtle hover:bg-elevated transition-colors">
+                        <tr key={key.id} className="border-b border-border hover:bg-[#F9FAFB] transition-colors">
                           <td className="px-5 py-3">
                             <p className="text-sm font-semibold text-text-primary">{key.name}</p>
                             <p className="text-xs text-text-muted">{key.email}</p>
@@ -349,12 +365,12 @@ function StatCard({
   accent?: string;
 }) {
   return (
-    <div className="intel-card p-4">
+    <div className="flex-1 px-5 py-4 border-r border-border last:border-r-0">
       <div className={clsx("flex items-center gap-2 text-text-muted text-xs uppercase tracking-widest", accent)}>
         {icon}
         {label}
       </div>
-      <p className="font-display text-2xl text-text-primary mt-3">{value.toLocaleString()}</p>
+      <p className="font-display text-2xl text-text-primary mt-2">{value.toLocaleString()}</p>
     </div>
   );
 }
@@ -369,12 +385,12 @@ function PanelMetric({
   value: string | number;
 }) {
   return (
-    <div className="intel-card p-4">
+    <div className="flex-1 px-5 py-4 border-r border-border last:border-r-0">
       <div className="flex items-center justify-between gap-2">
-        <p className="intel-label">{label}</p>
+        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">{label}</span>
         <Icon size={14} className="text-text-muted" />
       </div>
-      <p className="text-xl text-text-primary font-semibold mt-3">{value}</p>
+      <p className="font-display text-xl text-text-primary mt-2">{value}</p>
     </div>
   );
 }

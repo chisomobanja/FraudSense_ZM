@@ -140,8 +140,16 @@ class FraudScoringService:
             community_reasons,
         )
 
+        gap_reasons: List[str] = []
+        combined_score = self._apply_gap_adjustments(
+            combined_score,
+            transaction.get("_gap_flags") or {},
+            gap_reasons,
+        )
+
         all_reasons = self._build_reasons(
             community_reasons=community_reasons,
+            gap_reasons=gap_reasons,
             classifier_score=classifier_score,
             classifier_reasons=classifier_reasons,
             velocity_reasons=velocity_reasons,
@@ -188,10 +196,32 @@ class FraudScoringService:
         community_reasons.extend(community_flags.get("reasons", []))
         return max(min(combined_score + boost, 1.0), floor)
 
+    def _apply_gap_adjustments(
+        self,
+        combined_score: float,
+        gap_flags: Dict[str, Any],
+        gap_reasons: List[str],
+    ) -> float:
+        if not gap_flags:
+            return combined_score
+        for detector_name, result in gap_flags.items():
+            score = float(result.get("score", 0.0))
+            boost = float(result.get("boost", 0.0))
+            floor = float(result.get("floor", 0.0))
+            reasons = result.get("reasons", [])
+            if score > 0 and reasons:
+                gap_reasons.extend(reasons)
+                adjusted = combined_score + boost
+                if floor > 0:
+                    adjusted = max(adjusted, floor)
+                combined_score = min(adjusted, 1.0)
+        return combined_score
+
     def _build_reasons(
         self,
         *,
         community_reasons: Sequence[str],
+        gap_reasons: Sequence[str] = [],
         classifier_score: float,
         classifier_reasons: Sequence[str],
         velocity_reasons: Sequence[str],
@@ -202,6 +232,8 @@ class FraudScoringService:
         reasons: List[str] = []
         if community_reasons:
             reasons.extend(community_reasons)
+        if gap_reasons:
+            reasons.extend(gap_reasons)
         if classifier_score > 0.5:
             reasons.extend(classifier_reasons)
         if velocity_reasons:

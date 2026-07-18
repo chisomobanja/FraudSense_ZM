@@ -11,7 +11,7 @@ const api = axios.create({ baseURL: `${BASE}/api/v1` });
 const TIERS = [
   {
     name: "Free",
-    price: "$0",
+    price: "K 0",
     limit: "100 lookups/day",
     features: ["REST API access", "JSON response", "Community reports", "Basic risk score"],
     highlight: false,
@@ -19,17 +19,17 @@ const TIERS = [
   },
   {
     name: "Starter",
-    price: "$99/mo",
+    price: "K 199",
     limit: "10,000 lookups/day",
-    features: ["Everything in Free", "Confidence scoring", "Category breakdown", "Email support"],
+    features: ["Everything in Free", "Fraud scoring API", "Confidence scoring", "Category breakdown", "Email support"],
     highlight: false,
     tier: "starter",
   },
   {
     name: "Business",
-    price: "$499/mo",
+    price: "K 990",
     limit: "100,000 lookups/day",
-    features: ["Everything in Starter", "Bulk CSV lookup", "Webhook alerts", "Priority support", "SLA guarantee"],
+    features: ["Everything in Starter", "Bulk CSV lookup", "Webhook alerts", "Case management", "Priority support", "SLA guarantee"],
     highlight: true,
     tier: "business",
   },
@@ -37,7 +37,7 @@ const TIERS = [
     name: "Enterprise",
     price: "Custom",
     limit: "Unlimited",
-    features: ["Everything in Business", "Whitelabel option", "Custom integrations", "Dedicated account manager", "On-premise option"],
+    features: ["Everything in Business", "Whitelabel option", "Custom integrations", "On-premise deployment", "Dedicated account manager"],
     highlight: false,
     tier: "enterprise",
   },
@@ -119,6 +119,7 @@ export function CommunityApi() {
                 )}
                 <p className="font-display text-xl text-text-primary mb-1">{t.name}</p>
                 <p className="font-display text-2xl text-text-primary mb-1">{t.price}</p>
+                <p className="text-text-muted text-xs mb-0.5">/month</p>
                 <p className="text-text-muted text-xs mb-4">{t.limit}</p>
                 <ul className="space-y-1.5 mb-5">
                   {t.features.map((f) => (
@@ -253,6 +254,7 @@ export function CommunityApi() {
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
                   <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>
               <div>

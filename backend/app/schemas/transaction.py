@@ -24,6 +24,7 @@ class TransactionCreate(BaseModel):
     is_proxy: bool = False
     external_id: Optional[str] = None
     tenant_id: Optional[str] = None
+    timestamp: Optional[float] = None
 
 
 class TransactionScore(BaseModel):

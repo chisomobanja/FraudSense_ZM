@@ -313,13 +313,16 @@ async def create_api_key(
     key_hash = _hash_key(raw_key)
     prefix = raw_key[:12]
 
+    tier = payload.tier if payload.tier in TIER_LIMITS else ApiKeyTier.FREE
+    daily_limit = TIER_LIMITS[tier]
+
     key = BusinessApiKey(
         name=payload.name,
         email=payload.email,
         key_hash=key_hash,
         key_prefix=prefix,
-        tier=ApiKeyTier.FREE,
-        daily_limit=TIER_LIMITS[ApiKeyTier.FREE],
+        tier=tier,
+        daily_limit=daily_limit,
     )
     db.add(key)
     await db.commit()

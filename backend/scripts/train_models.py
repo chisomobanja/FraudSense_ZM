@@ -112,19 +112,94 @@ except Exception as e:
     print("  Cannot train without real data. Exiting.")
     sys.exit(1)
 
+# ── Also load from UI-uploaded training_samples ────────────────────────────────
+try:
+    conn2 = psycopg2.connect(db_url)
+    cur2 = conn2.cursor()
+    cur2.execute("""
+        SELECT
+            amount, currency, sender_account, receiver_account,
+            provider, payment_method, merchant_category,
+            is_vpn, is_proxy, is_fraud
+        FROM training_samples
+        ORDER BY created_at DESC
+        LIMIT 50000
+    """)
+    ts_rows = cur2.fetchall()
+    cur2.close()
+    conn2.close()
+
+    ts_rows = ts_rows[::-1]
+    for row in ts_rows:
+        (amount, currency, sender_account, receiver_account,
+         provider, payment_method, merchant_category,
+         is_vpn, is_proxy, is_fraud) = row
+
+        tx = {
+            "amount": float(amount or 0),
+            "currency": currency or "ZMW",
+            "sender_account": sender_account or "",
+            "receiver_account": receiver_account or "",
+            "provider": (provider or "unknown").lower(),
+            "payment_method": payment_method or "mobile_money",
+            "merchant_category": merchant_category or "mobile_money_transfer",
+            "location_country": "ZM",
+            "location_city": "",
+            "is_vpn": bool(is_vpn),
+            "is_proxy": bool(is_proxy),
+        }
+        transactions.append(tx)
+        labels.append(1 if is_fraud else 0)
+
+    print(f"  Loaded {len(ts_rows)} training_samples from UI uploads.")
+except Exception as e:
+    print(f"  Note: No training_samples found ({e})")
+
 # ── Validate we have enough data ───────────────────────────────────────────────
 n_total   = len(transactions)
 n_fraud   = sum(labels)
 n_legit   = n_total - n_fraud
 fraud_rate = n_fraud / n_total if n_total > 0 else 0.0
+training_mode = "real_data_only"
 
-if n_total == 0:
-    print("==> No annotated samples found. Upload and annotate screenshots first.")
-    print("    Training aborted - no model produced.")
-    sys.exit(0)
+if n_total < 100:
+    print(f"==> Only {n_total} real annotated samples (need 100). Generating synthetic bootstrap data...")
+    from faker import Faker
+    import random
+    fake = Faker()
+    synthetic_count = 5000
+    fraud_ratio = 0.08
+    providers_list = ["mtn", "airtel", "zamtel", "zanaco", "fnb"]
+    categories_list = ["mobile_money_transfer", "airtime_purchase", "utility_payment", "retail_pos", "atm_withdrawal"]
+    payment_methods_list = ["mobile_money", "bank_transfer", "card", "ussd"]
+
+    for _ in range(synthetic_count):
+        is_fraud_synth = random.random() < fraud_ratio
+        tx = {
+            "amount": random.uniform(10, 50000) if not is_fraud_synth else random.uniform(5000, 200000),
+            "currency": "ZMW",
+            "sender_account": fake.phone_number()[:10],
+            "receiver_account": fake.phone_number()[:10],
+            "provider": random.choice(providers_list),
+            "payment_method": random.choice(payment_methods_list),
+            "merchant_category": random.choice(categories_list),
+            "location_country": "ZM",
+            "location_city": random.choice(["Lusaka", "Kitwe", "Ndola", "Livingstone", "Kabwe"]),
+            "is_vpn": is_fraud_synth and random.random() < 0.3,
+            "is_proxy": is_fraud_synth and random.random() < 0.2,
+        }
+        transactions.append(tx)
+        labels.append(1 if is_fraud_synth else 0)
+
+    n_total = len(transactions)
+    n_fraud = sum(labels)
+    n_legit = n_total - n_fraud
+    fraud_rate = n_fraud / n_total
+    training_mode = "bootstrap_synthetic"
+    print(f"  Generated {synthetic_count} synthetic samples ({int(synthetic_count * fraud_ratio)} fraud, {synthetic_count - int(synthetic_count * fraud_ratio)} legit).")
 
 if n_total < 2:
-    print(f"==> Only {n_total} sample(s). Need at least 2 to train. Keep annotating!")
+    print("==> Need at least 2 samples to train. Cannot proceed.")
     sys.exit(0)
 
 print(f"  Total: {n_total} samples | Fraud: {n_fraud} | Legit: {n_legit} | Fraud rate: {fraud_rate:.1%}")
@@ -191,8 +266,11 @@ anomaly_detector.save(NEW_ANOMALY_PATH)
 behavioral_model.save(NEW_BEHAVIORAL_PATH)
 
 # ── Save metrics + Manifest ───────────────────────────────────────────────────
+real_samples = n_total if training_mode == "real_data_only" else 0
+synthetic_samples = n_total if training_mode == "bootstrap_synthetic" else 0
+
 all_metrics = {
-    "training_mode": "real_data_only",
+    "training_mode": training_mode,
     "last_updated": datetime.now(timezone.utc).isoformat(),
     "version_tag": ts,
     "manifest": {
@@ -203,7 +281,8 @@ all_metrics = {
     "fraud_classifier": metrics,
     "anomaly_detector": anon_metrics,
     "trained_on": n_total,
-    "real_samples": n_total,
+    "real_samples": real_samples,
+    "synthetic_samples": synthetic_samples,
     "real_fraud_count": n_fraud,
     "real_legit_count": n_legit,
     "fraud_rate": fraud_rate,

@@ -126,12 +126,12 @@ export function Models() {
       {loading ? (
         <PageLoader />
       ) : (
-        <div className="px-6">
-          {/* Compact Model Status Strip — single card with inline items */}
-          <div className="mb-6 border border-border">
-            <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-elevated">
+        <div className="px-6 py-6 space-y-6">
+          {/* Compact Model Status Strip */}
+          <div className="border border-border">
+            <div className="grid grid-cols-2 xl:grid-cols-4">
               {modelStatus.map((m) => (
-                <div key={m.name} className="px-5 py-4 flex items-center gap-4">
+                <div key={m.name} className="px-5 py-4 border-r border-border last:border-r-0 flex items-center gap-4">
                   <m.icon size={18} className="text-text-muted shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between mb-0.5">
@@ -154,8 +154,8 @@ export function Models() {
             </div>
           </div>
 
-          {/* Combined: Classifier Performance + Training & Scalability — single card */}
-          <div className="mb-6">
+          {/* Classifier Performance + Training & Scalability */}
+          <div>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {/* Classifier Performance */}
               <div>
@@ -177,7 +177,7 @@ export function Models() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 pt-4 border-t border-elevated flex items-center justify-between">
+                <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
                   <div className="flex flex-col">
                     <span className="text-[9px] font-bold text-text-muted uppercase tracking-widest">Active Model</span>
                     <span className="text-xs text-text-primary font-mono">{data?.model_version || "v1.0.0_default"}</span>
@@ -190,17 +190,17 @@ export function Models() {
               </div>
 
               {/* Training & Scalability */}
-              <div className="xl:border-l xl:border-elevated xl:pl-8">
+              <div className="xl:border-l xl:border-border xl:pl-8">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-text-muted mb-5 flex items-center gap-2">
                   <RefreshCw size={14} className="text-safe" /> Training & Scalability
                 </h3>
                 {data?.training_summary && (
                   <div className="grid grid-cols-2 gap-3 mb-5">
-                    <div className="p-3 border-l-2 border-fraud border border-border">
+                    <div className="p-3 border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.real_fraud_count ?? 0).toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Fraud Samples</p>
                     </div>
-                    <div className="p-3 border-l-2 border-safe border border-border">
+                    <div className="p-3 border border-border">
                       <p className="font-display text-lg text-text-primary">{(data.training_summary.real_legit_count ?? 0).toLocaleString()}</p>
                       <p className="text-[9px] font-bold text-text-muted uppercase tracking-widest mt-0.5">Legit Samples</p>
                     </div>
@@ -220,7 +220,7 @@ export function Models() {
                 <button
                   onClick={triggerRetrain}
                   disabled={retraining}
-                  className="w-full py-2.5 bg-fraud text-white text-[10px] font-bold uppercase tracking-widest hover:bg-[#cc0f22] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-fraud/20"
+                  className="w-full py-2.5 bg-fraud text-white text-[10px] font-bold uppercase tracking-widest hover:bg-[#cc0f22] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   <RefreshCw size={14} className={retraining ? "animate-spin" : ""} />
                   {retraining ? "Processing..." : "Force Background Retrain"}
@@ -230,7 +230,7 @@ export function Models() {
             </div>
           </div>
 
-          {/* Combined: Feature Importance + Version History — single card */}
+          {/* Feature Importance + Version History */}
           <div>
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               {/* Feature Importance */}
@@ -241,23 +241,23 @@ export function Models() {
                     <BarChart data={featureData} layout="vertical" margin={{ left: 10, right: 30 }}>
                       <XAxis type="number" hide />
                       <YAxis dataKey="name" type="category" tick={{fill: '#888', fontSize: 10}} width={90} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{background: '#161616', border: '1px solid #333', fontSize: 10}} />
-                      <Bar dataKey="value" fill="#E8192C" radius={[0, 4, 4, 0]} barSize={12} />
+                      <Tooltip contentStyle={{background: '#fff', border: '1px solid #e5e5e5', fontSize: 10, borderRadius: 0}} />
+                      <Bar dataKey="value" fill="#E8192C" barSize={12} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
               {/* Version History */}
-              <div className="xl:col-span-2 xl:border-l xl:border-elevated xl:pl-6">
+              <div className="xl:col-span-2 xl:border-l xl:border-border xl:pl-6">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-text-muted mb-5 flex items-center justify-between">
                   Model Version History
-                  <span className="text-[9px] bg-elevated px-2 py-0.5 text-text-muted">Last 10 Runs</span>
+                  <span className="text-[9px] text-text-muted">Last 10 Runs</span>
                 </h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-elevated">
+                      <tr className="border-b border-border">
                         <th className="py-3 px-2 text-[9px] font-bold uppercase text-text-muted">Tag</th>
                         <th className="py-3 px-2 text-[9px] font-bold uppercase text-text-muted">Timestamp</th>
                         <th className="py-3 px-2 text-[9px] font-bold uppercase text-text-muted text-center">Samples</th>
@@ -267,10 +267,10 @@ export function Models() {
                     </thead>
                     <tbody>
                       {history.map((v, i) => (
-                        <tr key={v.version} className={clsx("border-b border-elevated/50 text-xs", i === 0 && "bg-safe/5")}>
+                        <tr key={v.version} className="border-b border-border text-xs">
                           <td className="py-3 px-2 font-mono text-text-primary">
                             {v.version.slice(0, 15)}
-                            {i === 0 && <span className="ml-2 text-[8px] bg-safe text-white px-1 font-bold rounded-sm">ACTIVE</span>}
+                            {i === 0 && <span className="ml-2 text-[8px] text-safe font-bold">ACTIVE</span>}
                           </td>
                           <td className="py-3 px-2 text-text-secondary text-[11px]">{new Date(v.timestamp).toLocaleString()}</td>
                           <td className="py-3 px-2 text-text-secondary text-center">{v.samples.toLocaleString()}</td>

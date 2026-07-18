@@ -182,3 +182,139 @@ export interface BusinessApiKey {
   created_at: string;
   last_used_at?: string | null;
 }
+
+export type TechniqueStatus = "active" | "gap" | "available";
+
+export interface TechniqueDetection {
+  engine: string;
+  rule: string | null;
+  score: number;
+}
+
+export interface Technique {
+  id: string;
+  name: string;
+  description: string | null;
+  status: TechniqueStatus;
+  alert_count: number;
+  detection_methods: string[];
+  indicators: string[];
+  detections: TechniqueDetection[];
+}
+
+export interface TacticTechnique extends Technique {
+  tactic?: { id: string; name: string };
+  mitigations?: string[];
+  data_sources?: string[];
+  recent_alerts?: { id: string; title: string; fraud_score: number; status: string; created_at: string }[];
+}
+
+export interface Tactic {
+  id: string;
+  name: string;
+  description: string | null;
+  techniques: Technique[];
+}
+
+export interface FraudMatrix {
+  tactics: Tactic[];
+}
+
+export interface TacticOverview {
+  id: string;
+  name: string;
+  description: string | null;
+  technique_count: number;
+  active_count: number;
+  gap_count: number;
+  alert_count: number;
+}
+
+export interface TacticOverviewResponse {
+  tactics: TacticOverview[];
+}
+
+export type SubscriptionTier = "free" | "starter" | "business" | "enterprise";
+export type SubscriptionStatus = "active" | "past_due" | "canceled" | "expired";
+
+export interface SubscriptionPlan {
+  id: string;
+  tier: SubscriptionTier;
+  name: string;
+  description: string | null;
+  price_zmw: number;
+  daily_lookups: number;
+  monthly_scoring: number;
+  features: Record<string, boolean> | null;
+  sort_order: number;
+}
+
+export interface TenantSubscription {
+  id: string;
+  tenant_id: string;
+  plan_tier: SubscriptionTier;
+  status: SubscriptionStatus;
+  stripe_customer_id: string | null;
+  current_period_end: string | null;
+  scoring_used_this_month: number;
+  lookups_used_today: number;
+  billing_email: string | null;
+  payment_method_last4: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+}
+
+export interface CheckoutSession {
+  checkout_url: string;
+  session_id: string;
+}
+
+export type TrainingBatchStatus = "pending" | "validating" | "valid" | "invalid" | "training" | "completed" | "failed";
+
+export interface TrainingBatch {
+  id: string;
+  filename: string;
+  original_filename: string;
+  file_size_bytes: number;
+  row_count: number;
+  valid_rows: number;
+  error_rows: number;
+  status: TrainingBatchStatus;
+  fraud_count: number;
+  legit_count: number;
+  model_version: string | null;
+  errors: string[] | null;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface TrainingBatchDetail extends TrainingBatch {
+  preview_data: Record<string, string>[] | null;
+  column_mapping: Record<string, string> | null;
+}
+
+export interface UploadTrainingDataResponse {
+  batch_id: string;
+  filename: string;
+  row_count: number;
+  status: string;
+  preview: Record<string, string>[];
+  message: string;
+}
+
+export interface ConfirmTrainingResponse {
+  batch_id: string;
+  status: string;
+  valid_rows: number;
+  error_rows: number;
+  retrain_triggered: boolean;
+  message: string;
+}
+
+export interface TrainingOverview {
+  total_batches: number;
+  total_samples: number;
+  total_fraud: number;
+  total_legit: number;
+  recent_batches: TrainingBatch[];
+}

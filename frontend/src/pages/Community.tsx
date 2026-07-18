@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertTriangle, Search, Upload, Code, ArrowRight,
+  AlertTriangle, Search, Upload, Code, ArrowRight, BarChart3, Download,
 } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
@@ -168,6 +168,36 @@ export function Community() {
                 <span className="text-fraud text-sm font-medium">View plans &rarr;</span>
               </div>
             </a>
+            <a
+              href="/research"
+              className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
+            >
+              <div className="shrink-0 mt-1">
+                <BarChart3 size={20} className="text-fraud" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg text-text-primary mb-2">Fraud TTP Matrix</h3>
+                <p className="text-text-secondary text-sm leading-relaxed mb-3">
+                  Explore the fraud technique taxonomy modeled after MITRE ATT&CK — tactics, techniques, detection coverage, and indicators.
+                </p>
+                <span className="text-fraud text-sm font-medium">Open Matrix &rarr;</span>
+              </div>
+            </a>
+            <a
+              href="/extension.zip"
+              className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
+            >
+              <div className="shrink-0 mt-1">
+                <Download size={20} className="text-fraud" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg text-text-primary mb-2">Browser Extension</h3>
+                <p className="text-text-secondary text-sm leading-relaxed mb-3">
+                  Install the FraudSense ZM Chrome extension. Auto-detect scam numbers on any page, right-click lookup, and one-click reporting.
+                </p>
+                <span className="text-fraud text-sm font-medium">Download Extension &rarr;</span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -190,6 +220,8 @@ export function Community() {
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
                   <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/research" className="block text-text-secondary hover:text-text-primary transition-colors">Fraud TTP Matrix</a>
+                  <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>
               <div>

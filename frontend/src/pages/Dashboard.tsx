@@ -5,7 +5,6 @@ import {
 } from "recharts";
 import { AlertTriangle, ArrowLeftRight, Bell, FolderOpen, TrendingUp, Activity, Search } from "lucide-react";
 import { Header } from "../components/Layout/Header";
-import { RiskBadge } from "../components/Common/RiskBadge";
 import { PageLoader } from "../components/Common/Spinner";
 import { dashboardApi, communityApi } from "../services/api";
 import { wsService } from "../services/websocket";
@@ -135,37 +134,41 @@ export function Dashboard() {
           <button
             type="submit"
             disabled={lookupLoading}
-            className="px-6 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors disabled:opacity-50"
+            className="px-4 py-2 bg-fraud text-white text-xs font-semibold uppercase tracking-wider hover:bg-fraud/90 transition-colors disabled:opacity-50"
           >
             {lookupLoading ? "Searching..." : "Lookup"}
           </button>
         </form>
         {lookupError && <p className="text-fraud text-sm mt-3">{lookupError}</p>}
         {lookupResult && (
-          <div className="mt-4 border border-border p-4">
-            <div className="flex items-start justify-between mb-3">
+          <div className="mt-4 border border-border px-5 py-4">
+            <div className="flex items-start justify-between mb-4">
               <div>
-                <p className="text-text-muted text-xs uppercase tracking-wider mb-1">Results for</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-1">Results for</p>
                 <p className="font-display text-xl text-text-primary">{lookupResult.phone_number}</p>
               </div>
-              {lookupResult.risk_level !== "clean" && <RiskBadge level={lookupResult.risk_level as "low" | "medium" | "high" | "critical"} />}
+              {lookupResult.risk_level !== "clean" && (
+                <span className={`risk-${lookupResult.risk_level} text-xs font-display font-semibold tracking-wider`}>
+                  {lookupResult.risk_level.toUpperCase()}
+                </span>
+              )}
             </div>
-            <div className="grid grid-cols-4 gap-4 mb-3">
+            <div className="grid grid-cols-4 gap-4 mb-4">
               <div>
                 <p className="font-display text-lg text-text-primary">{lookupResult.report_count}</p>
-                <p className="text-text-muted text-xs">Reports</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Reports</p>
               </div>
               <div>
                 <p className="font-display text-lg text-safe">{lookupResult.verified_count}</p>
-                <p className="text-text-muted text-xs">Verified</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Verified</p>
               </div>
               <div>
                 <p className="font-display text-lg text-text-primary">{(lookupResult.confidence_score * 100).toFixed(0)}%</p>
-                <p className="text-text-muted text-xs">Confidence</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Confidence</p>
               </div>
               <div>
                 <p className="font-display text-lg text-text-primary">{lookupResult.categories.length}</p>
-                <p className="text-text-muted text-xs">Categories</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Categories</p>
               </div>
             </div>
             {lookupResult.categories.length > 0 && (
@@ -189,9 +192,9 @@ export function Dashboard() {
 
       {/* KPI Strip */}
       <div className="pb-8 mb-8 border-b border-border">
-        <div className="grid grid-cols-2 xl:grid-cols-4 border border-border">
+        <div className="flex flex-col xl:flex-row">
           {kpis.map((k) => (
-            <div key={k.label} className="px-5 py-4 flex items-center gap-4 border-r border-border last:border-r-0 border-b border-b-border last:border-b-0">
+            <div key={k.label} className="flex items-center gap-4 px-5 py-4 border-b xl:border-b-0 xl:border-r xl:last:border-r-0 border-border hover:bg-[#F9FAFB] transition-colors">
               <div
                 className="w-9 h-9 flex items-center justify-center shrink-0"
                 style={{ backgroundColor: `${k.accent}18` }}
@@ -199,10 +202,10 @@ export function Dashboard() {
                 <k.icon size={16} style={{ color: k.accent }} />
               </div>
               <div className="min-w-0">
-                <p className="text-text-muted text-[10px] font-semibold uppercase tracking-widest truncate">{k.label}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted truncate">{k.label}</p>
                 <div className="flex items-baseline gap-2">
                   <span className="font-display text-2xl text-text-primary" style={{ color: k.accent }}>{k.value}</span>
-                  <span className="text-text-muted text-[10px]">{k.sub}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">{k.sub}</span>
                 </div>
               </div>
             </div>
@@ -212,12 +215,12 @@ export function Dashboard() {
 
       {/* Fraud Trend + Risk Distribution */}
       <div className="pb-8 mb-8 border-b border-border">
-        <div className="grid grid-cols-1 xl:grid-cols-3 border border-border">
-          <div className="p-5 xl:col-span-2 border-b xl:border-b-0 xl:border-r border-border">
+        <div className="grid grid-cols-1 xl:grid-cols-3">
+          <div className="px-5 py-4 xl:col-span-2 border-b xl:border-b-0 xl:border-r border-border">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Fraud Rate - 14 Days</p>
-                <p className="font-display text-text-primary text-2xl mt-1">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Fraud Rate - 14 Days</p>
+                <p className="font-display text-2xl text-text-primary mt-1">
                   {trend[trend.length - 1]?.fraud_rate?.toFixed(1) ?? "0"}%
                 </p>
               </div>
@@ -249,8 +252,8 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="p-5">
-            <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Risk Distribution</p>
+          <div className="px-5 py-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-4">Risk Distribution</p>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={riskDist} layout="vertical" margin={{ left: 0, right: 20 }}>
                 <XAxis type="number" tick={{ fill: "#555", fontSize: 10 }} tickLine={false} axisLine={false} />
@@ -267,10 +270,10 @@ export function Dashboard() {
 
       {/* Merchant Risk + Recent Transactions */}
       <div className="pb-8 mb-8 border-b border-border">
-        <div className="grid grid-cols-1 xl:grid-cols-3 border border-border">
-          <div className="p-5 border-b xl:border-b-0 xl:border-r border-border">
-            <p className="text-text-muted text-xs font-semibold uppercase tracking-widest mb-4">Merchant Risk</p>
-            <div className="space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-3">
+          <div className="px-5 py-4 border-b xl:border-b-0 xl:border-r border-border">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-4">Merchant Risk</p>
+            <div className="space-y-4">
               {merchants.slice(0, 6).map((m) => (
                 <div key={m.category}>
                   <div className="flex justify-between mb-1">
@@ -279,7 +282,7 @@ export function Dashboard() {
                       {Math.round(m.avg_fraud_score * 100)}%
                     </span>
                   </div>
-                  <div className="h-1 border border-border">
+                  <div className="h-1 bg-[#E5E7EB]">
                     <div
                       className="h-full"
                       style={{
@@ -293,23 +296,27 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="p-5 xl:col-span-2">
+          <div className="px-5 py-4 xl:col-span-2">
             <div className="flex items-center justify-between mb-4">
-              <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Recent Transactions</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Recent Transactions</p>
               <Activity size={14} className="text-text-muted" />
             </div>
             <div className="space-y-1">
               {recentActivity.map((tx) => {
                 const t = tx as { id: string; amount: number; currency: string; sender: string; risk_level: string; fraud_score: number; provider: string; created_at: string };
                 return (
-                  <div key={t.id} className="flex items-center justify-between py-2 hover:bg-[#111] px-2 -mx-2 transition-colors">
+                  <div key={t.id} className="flex items-center justify-between py-2 hover:bg-[#F9FAFB] px-2 -mx-2 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-text-muted text-[11px] w-12 shrink-0 font-medium">{t.provider?.toUpperCase()}</span>
                       <span className="font-display text-text-primary text-sm">{t.amount.toLocaleString()} <span className="text-text-muted text-xs">{t.currency}</span></span>
                       <span className="text-text-muted text-xs truncate">{t.sender}</span>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      {t.risk_level && <RiskBadge level={t.risk_level as RiskLevel} />}
+                      {t.risk_level && (
+                        <span className={`risk-${t.risk_level} text-[10px] font-display font-semibold tracking-wider`}>
+                          {t.risk_level.toUpperCase()}
+                        </span>
+                      )}
                       <span className="text-text-muted text-[10px]">{formatDistanceToNow(new Date(t.created_at), { addSuffix: true })}</span>
                     </div>
                   </div>
@@ -324,17 +331,19 @@ export function Dashboard() {
       {liveLog.length > 0 && (
         <div>
           <div className="flex items-center gap-2 mb-4">
-            <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">Live Transaction Feed</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Live Transaction Feed</p>
             <span className="w-2 h-2 rounded-full bg-safe pulse-dot" />
-            <span className="text-safe text-[10px] font-semibold">LIVE</span>
+            <span className="text-safe text-[10px] font-bold uppercase tracking-wider">LIVE</span>
           </div>
-          <div className="space-y-1 max-h-48 overflow-y-auto border border-border p-4">
+          <div className="space-y-1 max-h-48 overflow-y-auto border border-border px-5 py-4">
             {liveLog.map((item, i) => (
               <div key={i} className="flex items-center justify-between py-1.5 text-xs fade-in">
                 <span className="text-text-muted font-mono">{item.id?.slice(0, 8)}...</span>
                 <span className="font-display text-text-primary">{item.amount} {item.currency}</span>
                 <span className="text-text-muted">{item.sender_account}</span>
-                <RiskBadge level={item.risk_level} />
+                <span className={`risk-${item.risk_level} text-[10px] font-display font-semibold tracking-wider`}>
+                  {item.risk_level.toUpperCase()}
+                </span>
                 <span
                   className="font-display w-16 text-right"
                   style={{ color: item.fraud_score >= 0.75 ? "#E8192C" : item.fraud_score >= 0.45 ? "#FFB300" : "#00CC6A" }}

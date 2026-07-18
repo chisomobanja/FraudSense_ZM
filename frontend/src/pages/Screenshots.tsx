@@ -116,7 +116,7 @@ export function Screenshots() {
       <Header title="Screenshot Intelligence" subtitle="Confirm OCR extractions and label real-world fraud samples" />
 
       {/* Stats Bar */}
-      <div className="grid grid-cols-4 mb-6 border border-border">
+      <div className="flex border border-border mx-6 mb-6">
         <StatCard className="border-r border-border" label="Review Queue" value={stats?.pending ?? 0} icon={History} />
         <StatCard className="border-r border-border" label="Annotated Samples" value={stats?.annotated ?? 0} icon={Database} color="text-safe" />
         <StatCard className="border-r border-border" label="Next Retrain In" value={stats?.next_retrain_in ?? 0} icon={TrendingUp} sub={`Every ${stats?.retrain_every_n ?? 10}`} />
@@ -126,9 +126,9 @@ export function Screenshots() {
       <div className="flex flex-1 overflow-hidden gap-6 px-6 pb-6">
         {/* List */}
         <div className="w-80 flex flex-col overflow-hidden border border-border">
-          <div className="p-4 border-b border-elevated flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Pending Review</span>
-            <span className="bg-elevated px-2 py-0.5 text-[10px] text-text-primary font-bold">{samples.length}</span>
+            <span className="text-[10px] text-text-primary font-bold">{samples.length}</span>
           </div>
           <div className="flex-1 overflow-y-auto">
             {samples.map(s => (
@@ -136,15 +136,15 @@ export function Screenshots() {
                 key={s.id}
                 onClick={() => handleSelect(s)}
                 className={clsx(
-                  "p-4 border-b border-elevated cursor-pointer transition-colors hover:bg-elevated/50",
-                  selected?.id === s.id ? "bg-elevated border-l-2 border-l-fraud" : ""
+                  "px-5 py-4 border-b border-border cursor-pointer transition-colors hover:bg-[#F9FAFB]",
+                  selected?.id === s.id ? "bg-[#F9FAFB]" : ""
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] font-mono text-text-muted">{s.id.slice(0, 8)}</span>
                   <span className={clsx(
-                    "text-[9px] font-bold px-1.5 py-0.5",
-                    s.ocr_confidence > 0.7 ? "bg-safe/20 text-safe" : "bg-warning/20 text-warning"
+                    "text-[9px] font-bold",
+                    s.ocr_confidence > 0.7 ? "text-safe" : "text-warning"
                   )}>
                     OCR {(s.ocr_confidence * 100).toFixed(0)}%
                   </span>
@@ -161,21 +161,21 @@ export function Screenshots() {
           {selected ? (
             <div className="flex flex-1 gap-6 overflow-hidden">
               {/* Image Preview */}
-              <div className="flex-1 bg-[#0A0A0A] flex items-center justify-center relative overflow-hidden group">
+              <div className="flex-1 bg-[#F9FAFB] flex items-center justify-center relative overflow-hidden">
                 <img 
                   src={`${import.meta.env.VITE_API_URL}${selected.image_url}`} 
                   alt="Screenshot" 
-                  className="max-w-full max-h-full object-contain shadow-2xl transition-transform duration-500 group-hover:scale-105"
+                  className="max-w-full max-h-full object-contain"
                 />
-                <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md p-3 border border-white/10">
-                  <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-1">Source Image</p>
-                  <p className="text-[11px] text-white font-mono">{selected.image_url.split("/").pop()}</p>
+                <div className="absolute top-4 left-4 bg-white/90 p-3 border border-border">
+                  <p className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1">Source Image</p>
+                  <p className="text-[11px] text-text-primary font-mono">{selected.image_url.split("/").pop()}</p>
                 </div>
               </div>
 
               {/* Annotation Form */}
               <div className="w-96 flex flex-col border-l border-border">
-                <div className="p-4 border-b border-border">
+                <div className="px-5 py-4 border-b border-border">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-text-primary flex items-center gap-2">
                     <Info size={14} className="text-fraud" /> Field Verification
                   </h3>
@@ -215,14 +215,14 @@ export function Screenshots() {
                       ]}
                     />
                     
-                    <div className="pt-4 border-t border-elevated">
+                    <div className="pt-4 border-t border-border">
                       <p className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-3">Classification</p>
                       <div className="flex gap-2">
                         <button 
                           onClick={() => setForm({...form, is_fraud: false})}
                           className={clsx(
                             "flex-1 py-3 text-[10px] font-bold uppercase tracking-widest border transition-all",
-                            !form.is_fraud ? "bg-safe/10 border-safe text-safe shadow-[0_0_15px_rgba(0,204,106,0.1)]" : "bg-elevated border-transparent text-text-muted opacity-50"
+                            !form.is_fraud ? "border-safe bg-[#F9FAFB] text-safe" : "border-border text-text-muted"
                           )}
                         >
                           Legitimate
@@ -231,7 +231,7 @@ export function Screenshots() {
                           onClick={() => setForm({...form, is_fraud: true})}
                           className={clsx(
                             "flex-1 py-3 text-[10px] font-bold uppercase tracking-widest border transition-all",
-                            form.is_fraud ? "bg-fraud/10 border-fraud text-fraud shadow-[0_0_15px_rgba(232,25,44,0.1)]" : "bg-elevated border-transparent text-text-muted opacity-50"
+                            form.is_fraud ? "border-fraud bg-[#F9FAFB] text-fraud" : "border-border text-text-muted"
                           )}
                         >
                           Fraudulent
@@ -252,7 +252,7 @@ export function Screenshots() {
                   <button 
                     disabled={saving}
                     onClick={() => handleReject("Unreadable")}
-                    className="w-full py-3 bg-elevated text-text-muted text-[10px] font-bold uppercase tracking-widest hover:text-text-primary transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3 text-text-muted text-[10px] font-bold uppercase tracking-widest hover:text-text-primary transition-colors flex items-center justify-center gap-2 disabled:opacity-50 border border-border"
                   >
                     <XCircle size={14} /> Reject Sample
                   </button>
@@ -262,7 +262,7 @@ export function Screenshots() {
           ) : (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
-                <Camera size={48} className="text-elevated mx-auto mb-4" />
+                <Camera size={48} className="text-border mx-auto mb-4" />
                 <p className="text-text-muted text-sm">Select a screenshot to begin annotation</p>
               </div>
             </div>
@@ -275,7 +275,7 @@ export function Screenshots() {
 
 function StatCard({ label, value, icon: Icon, color = "text-text-primary", sub, className }: any) {
   return (
-    <div className={clsx("p-4", className)}>
+    <div className={clsx("flex-1 px-5 py-4", className)}>
       <div className="flex items-center justify-between mb-1">
         <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">{label}</span>
         <Icon size={14} className="text-text-muted" />
@@ -297,7 +297,7 @@ function FormInput({ label, value, onChange, placeholder }: any) {
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full bg-elevated border-none text-xs text-text-primary px-3 py-2.5 focus:ring-1 focus:ring-fraud outline-none transition-all placeholder:text-text-muted/30"
+        className="w-full bg-white border border-border focus:border-[#1A1A1A] text-xs text-text-primary px-3 py-2.5 outline-none placeholder:text-text-muted/30"
       />
     </div>
   );
@@ -310,7 +310,7 @@ function FormSelect({ label, value, onChange, options }: any) {
       <select 
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="w-full bg-elevated border-none text-xs text-text-primary px-3 py-2.5 focus:ring-1 focus:ring-fraud outline-none transition-all"
+        className="w-full bg-white border border-border focus:border-[#1A1A1A] text-xs text-text-primary px-3 py-2.5 outline-none"
       >
         {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

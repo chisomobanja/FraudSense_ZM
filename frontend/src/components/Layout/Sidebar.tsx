@@ -12,6 +12,8 @@ import {
   LogOut,
   BookOpen,
   Database,
+  CreditCard,
+  BarChart3,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -22,7 +24,9 @@ const NAV_ITEMS = [
   { to: "/cases", icon: FolderOpen, label: "Cases" },
   { to: "/entities", icon: Network, label: "Entities" },
   { to: "/screenshots", icon: Camera, label: "Annotation" },
+  { to: "/training", icon: BarChart3, label: "Training" },
   { to: "/models", icon: Brain, label: "ML Models" },
+  { to: "/billing", icon: CreditCard, label: "Billing" },
   { to: "/users", icon: Users, label: "Users" },
   { to: "/research", icon: BookOpen, label: "Research" },
   { to: "/community-ops", icon: Database, label: "Community Ops" },
