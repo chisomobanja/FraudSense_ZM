@@ -3,6 +3,7 @@ from sqlalchemy import select, and_
 from typing import Optional
 from app.models.entity import Entity, EntityType, EntityRelationship
 from app.models.transaction import Transaction
+from app.ml.knowledge_graph import knowledge_graph
 import structlog
 
 logger = structlog.get_logger()
@@ -40,6 +41,14 @@ async def upsert_entity(
         db.add(entity)
 
     await db.flush()
+
+    knowledge_graph.add_node(
+        node_id=f"{entity_type.value}:{external_id}",
+        node_type=entity_type.value,
+        label=display_name or external_id[:20],
+        properties=attributes or {},
+    )
+
     return entity
 
 
@@ -73,6 +82,16 @@ async def link_entities(
         db.add(rel)
     await db.flush()
 
+    source = await db.get(Entity, source_id)
+    target = await db.get(Entity, target_id)
+    if source and target:
+        knowledge_graph.add_edge(
+            source_id=f"{source.entity_type.value}:{source.external_id}",
+            target_id=f"{target.entity_type.value}:{target.external_id}",
+            rel_type=relationship_type,
+            weight=strength,
+        )
+
 
 async def resolve_transaction_entities(db: AsyncSession, transaction: Transaction):
     sender_entity = await upsert_entity(
@@ -98,3 +117,27 @@ async def resolve_transaction_entities(db: AsyncSession, transaction: Transactio
     if transaction.ip_address:
         ip = await upsert_entity(db, EntityType.IP_ADDRESS, transaction.ip_address)
         await link_entities(db, sender_entity.id, ip.id, "accessed_from", 1.0)
+
+    if transaction.location_city:
+        location = await upsert_entity(
+            db, EntityType.LOCATION,
+            transaction.location_city,
+            display_name=transaction.location_city,
+        )
+        await link_entities(db, sender_entity.id, location.id, "located_in", 0.5)
+
+
+async def resolve_osint_entity(
+    db: AsyncSession,
+    entity_type: EntityType,
+    external_id: str,
+    display_name: Optional[str] = None,
+    attributes: Optional[dict] = None,
+) -> Entity:
+    entity = await upsert_entity(db, entity_type, external_id, display_name, attributes)
+    data_sources = entity.data_sources or []
+    if "osint" not in data_sources:
+        data_sources.append("osint")
+        entity.data_sources = data_sources
+    await db.flush()
+    return entity

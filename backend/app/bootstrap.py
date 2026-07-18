@@ -17,6 +17,7 @@ from app.api.v1 import (
     community,
     dashboard,
     entities,
+    intelligence,
     models,
     research,
     screenshots,
@@ -66,6 +67,7 @@ def _versioned_routers() -> Iterable:
         research.router,
         billing.router,
         training.router,
+        intelligence.router,
     )
 
 

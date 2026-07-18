@@ -18,6 +18,8 @@ import { CommunityApi } from "./pages/CommunityApi";
 import { CommunityOps } from "./pages/CommunityOps";
 import { Billing } from "./pages/Billing";
 import { Training } from "./pages/Training";
+import { Intelligence } from "./pages/Intelligence";
+import { Campaigns } from "./pages/Campaigns";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -56,8 +58,10 @@ function AppRoutes() {
         <Route path="billing" element={<Billing />} />
         <Route path="training" element={<Training />} />
         {isAdmin && <Route path="models" element={<Models />} />}
-        {isAdmin && <Route path="users" element={<Users />} />
-        }
+        {isAdmin && <Route path="users" element={<Users />} />}
+        <Route path="intelligence" element={<Intelligence />} />
+        <Route path="campaigns" element={<Campaigns />} />
+        <Route path="research" element={<Research />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

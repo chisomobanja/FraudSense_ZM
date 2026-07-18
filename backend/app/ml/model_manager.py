@@ -6,12 +6,16 @@ from app.ml.fraud_classifier import fraud_classifier
 from app.ml.anomaly_detector import anomaly_detector
 from app.ml.behavioral_model import behavioral_model
 from app.ml.graph_analyzer import graph_analyzer
+from app.ml.enhanced_classifier import enhanced_classifier
+from app.ml.autoencoder_detector import autoencoder_detector
+from app.ml.advanced_graph_analyzer import advanced_graph_analyzer
+from app.ml.knowledge_graph import knowledge_graph
 import structlog
 
 logger = structlog.get_logger()
 
 METRICS_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "metrics.json")
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "2.0.0"
 
 
 class ModelManager:
@@ -25,7 +29,6 @@ class ModelManager:
         self._load_metrics()
         manifest = self.metrics.get("manifest", {})
         
-        # Manifest maps component -> filename
         clf_name = manifest.get("fraud_classifier", "fraud_classifier.pkl")
         ano_name = manifest.get("anomaly_detector", "anomaly_detector.pkl")
         beh_name = manifest.get("behavioral_model", "behavioral_model.pkl")
@@ -40,6 +43,10 @@ class ModelManager:
         
         behavioral_model.load(os.path.join(os.path.dirname(METRICS_PATH), beh_name))
         graph_analyzer.load()
+        enhanced_classifier.load()
+        autoencoder_detector.load()
+        advanced_graph_analyzer.load()
+        knowledge_graph.load()
 
         self.loaded_at = datetime.utcnow().isoformat()
         self.last_updated_on_disk = self.metrics.get("last_updated")
@@ -106,6 +113,28 @@ class ModelManager:
                 "is_loaded": graph_analyzer.is_loaded,
                 "node_count": graph_analyzer.graph.number_of_nodes(),
                 "edge_count": graph_analyzer.graph.number_of_edges(),
+            },
+            "enhanced_classifier": {
+                "is_loaded": enhanced_classifier.is_loaded,
+                "models_available": {
+                    "random_forest": enhanced_classifier.random_forest is not None,
+                    "lightgbm": enhanced_classifier.lightgbm is not None,
+                    "neural_network": enhanced_classifier.neural_network is not None,
+                },
+            },
+            "autoencoder_detector": {
+                "is_loaded": autoencoder_detector.is_loaded,
+            },
+            "advanced_graph_analyzer": {
+                "is_loaded": advanced_graph_analyzer.is_loaded,
+                "node_count": advanced_graph_analyzer.graph.number_of_nodes(),
+                "edge_count": advanced_graph_analyzer.graph.number_of_edges(),
+                "communities": len(set(advanced_graph_analyzer.communities.values())) if advanced_graph_analyzer.communities else 0,
+            },
+            "knowledge_graph": {
+                "is_loaded": knowledge_graph.is_loaded,
+                "nodes": len(knowledge_graph.nodes),
+                "edges": len(knowledge_graph.edges),
             },
         }
 

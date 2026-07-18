@@ -14,6 +14,8 @@ import {
   Database,
   CreditCard,
   BarChart3,
+  Search,
+  Shield,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -28,8 +30,10 @@ const NAV_ITEMS = [
   { to: "/models", icon: Brain, label: "ML Models" },
   { to: "/billing", icon: CreditCard, label: "Billing" },
   { to: "/users", icon: Users, label: "Users" },
+  { to: "/intelligence", icon: Search, label: "Intelligence" },
   { to: "/research", icon: BookOpen, label: "Research" },
   { to: "/community-ops", icon: Database, label: "Community Ops" },
+  { to: "/campaigns", icon: Shield, label: "Campaigns" },
 ];
 
 export function Sidebar() {
