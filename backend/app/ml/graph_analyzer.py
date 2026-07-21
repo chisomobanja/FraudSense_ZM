@@ -12,6 +12,18 @@ logger = structlog.get_logger()
 
 GRAPH_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "fraud_graph.pkl")
 
+AUTO_SAVE_INTERVAL_SEC = 60
+HIGH_DEGREE_THRESHOLD = 20
+HIGH_BETWEENNESS_THRESHOLD = 0.3
+HIGH_NEIGHBOR_ACTIVITY_THRESHOLD = 15
+FLAGGED_NEIGHBOR_MIN = 3
+HIGH_DEGREE_SCORE = 0.6
+HIGH_BETWEENNESS_SCORE = 0.75
+FLAGGED_NEIGHBOR_SCORE = 0.65
+MAX_SUBGRAPH_SIZE = 100
+MAX_FRAUD_RING_SIZE = 50
+BETWEENNESS_SAMPLE_SIZE = 100
+
 
 class GraphAnalyzer:
     """Detects fraud rings and collusion networks using graph analysis.
@@ -50,7 +62,7 @@ class GraphAnalyzer:
 
         self._last_tx_time = getattr(self, "_last_tx_time", 0)
         now = time.time()
-        if now - self._last_tx_time > 60:
+        if now - self._last_tx_time > AUTO_SAVE_INTERVAL_SEC:
             self.save()
             self._last_tx_time = now
 
@@ -65,22 +77,22 @@ class GraphAnalyzer:
             undirected = self.graph.to_undirected()
             if account in undirected:
                 degree = undirected.degree(account)
-                if degree > 20:
-                    score = max(score, 0.6)
+                if degree > HIGH_DEGREE_THRESHOLD:
+                    score = max(score, HIGH_DEGREE_SCORE)
                     reasons.append(f"High connectivity: {degree} linked accounts")
 
-                betweenness = nx.betweenness_centrality(undirected, k=min(100, len(undirected)))
-                if betweenness.get(account, 0) > 0.3:
-                    score = max(score, 0.75)
+                betweenness = nx.betweenness_centrality(undirected, k=min(BETWEENNESS_SAMPLE_SIZE, len(undirected)))
+                if betweenness.get(account, 0) > HIGH_BETWEENNESS_THRESHOLD:
+                    score = max(score, HIGH_BETWEENNESS_SCORE)
                     reasons.append("Central node in transaction network (potential money mule)")
 
                 neighbors = list(undirected.neighbors(account))
                 flagged_neighbors = sum(
                     1 for n in neighbors
-                    if undirected.degree(n) > 15
+                    if undirected.degree(n) > HIGH_NEIGHBOR_ACTIVITY_THRESHOLD
                 )
-                if flagged_neighbors >= 3:
-                    score = max(score, 0.65)
+                if flagged_neighbors >= FLAGGED_NEIGHBOR_MIN:
+                    score = max(score, FLAGGED_NEIGHBOR_SCORE)
                     reasons.append(f"{flagged_neighbors} high-activity neighbors detected")
         except Exception as e:
             logger.warning("graph_scoring_failed", account=account, error=str(e))
@@ -93,7 +105,7 @@ class GraphAnalyzer:
         try:
             undirected = self.graph.to_undirected()
             communities = list(nx.connected_components(undirected))
-            return [sorted(c) for c in communities if len(c) >= min_size and len(c) <= 50]
+            return [sorted(c) for c in communities if len(c) >= min_size and len(c) <= MAX_FRAUD_RING_SIZE]
         except Exception:
             return []
 
@@ -110,7 +122,7 @@ class GraphAnalyzer:
                 new_frontier.update(self.graph.successors(node))
             frontier = new_frontier - subgraph_nodes
             subgraph_nodes.update(frontier)
-            if len(subgraph_nodes) > 100:
+            if len(subgraph_nodes) > MAX_SUBGRAPH_SIZE:
                 break
 
         sub = self.graph.subgraph(subgraph_nodes)

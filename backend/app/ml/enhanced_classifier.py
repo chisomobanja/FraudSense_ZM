@@ -15,6 +15,36 @@ NN_PATH = os.path.join(MODEL_DIR, "neural_network.pkl")
 NN_SCALER_PATH = os.path.join(MODEL_DIR, "neural_network_scaler.pkl")
 ENSEMBLE_WEIGHTS_PATH = os.path.join(MODEL_DIR, "ensemble_weights.json")
 
+DEFAULT_ENSEMBLE_WEIGHTS = {
+    "random_forest": 0.30,
+    "xgboost": 0.40,
+    "lightgbm": 0.20,
+    "neural_network": 0.10,
+}
+
+RF_N_ESTIMATORS = 200
+RF_MAX_DEPTH = 12
+RF_MIN_SAMPLES_LEAF = 5
+
+LGB_N_ESTIMATORS = 300
+LGB_MAX_DEPTH = 8
+LGB_LEARNING_RATE = 0.05
+LGB_SUBSAMPLE = 0.8
+LGB_COLSAMPLE_BYTREE = 0.8
+
+NN_LAYER_SIZES = (64, 32, 16)
+NN_DROPOUT_RATES = (0.3, 0.2)
+NN_LEARNING_RATE = 0.001
+NN_EPOCHS = 50
+NN_BATCH_SIZE = 32
+NN_EARLY_STOPPING_PATIENCE = 5
+NN_CONFIDENCE_THRESHOLD = 0.5
+
+MLP_HIDDEN_LAYERS = (64, 32, 16)
+MLP_MAX_ITER = 200
+
+TRAIN_TEST_SPLIT = 0.2
+
 
 class EnhancedClassifier:
     def __init__(self):
@@ -22,12 +52,7 @@ class EnhancedClassifier:
         self.lightgbm = None
         self.neural_network = None
         self.nn_scaler = None
-        self.ensemble_weights = {
-            "random_forest": 0.30,
-            "xgboost": 0.40,
-            "lightgbm": 0.20,
-            "neural_network": 0.10,
-        }
+        self.ensemble_weights = dict(DEFAULT_ENSEMBLE_WEIGHTS)
         self.is_loaded = False
 
     def load(self) -> bool:
@@ -69,19 +94,20 @@ class EnhancedClassifier:
         return success
 
     def train_random_forest(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+        """Train a Random Forest classifier for fraud detection."""
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.model_selection import train_test_split
         from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
 
         X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
+            X, y, test_size=TRAIN_TEST_SPLIT, random_state=42, stratify=y
         )
         scale_pos_weight = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
 
         self.random_forest = RandomForestClassifier(
-            n_estimators=200,
-            max_depth=12,
-            min_samples_leaf=5,
+            n_estimators=RF_N_ESTIMATORS,
+            max_depth=RF_MAX_DEPTH,
+            min_samples_leaf=RF_MIN_SAMPLES_LEAF,
             class_weight={0: 1, 1: scale_pos_weight},
             random_state=42,
             n_jobs=-1,
@@ -102,6 +128,7 @@ class EnhancedClassifier:
         return metrics
 
     def train_lightgbm(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+        """Train a LightGBM classifier for fraud detection."""
         from sklearn.model_selection import train_test_split
         from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
         try:
@@ -111,16 +138,16 @@ class EnhancedClassifier:
             return {}
 
         X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
+            X, y, test_size=TRAIN_TEST_SPLIT, random_state=42, stratify=y
         )
         scale_pos_weight = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
 
         self.lightgbm = lgb.LGBMClassifier(
-            n_estimators=300,
-            max_depth=8,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
+            n_estimators=LGB_N_ESTIMATORS,
+            max_depth=LGB_MAX_DEPTH,
+            learning_rate=LGB_LEARNING_RATE,
+            subsample=LGB_SUBSAMPLE,
+            colsample_bytree=LGB_COLSAMPLE_BYTREE,
             scale_pos_weight=scale_pos_weight,
             random_state=42,
             n_jobs=-1,
@@ -153,7 +180,7 @@ class EnhancedClassifier:
             return self._train_mlp(X, y)
 
         X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
+            X, y, test_size=TRAIN_TEST_SPLIT, random_state=42, stratify=y
         )
 
         self.nn_scaler = StandardScaler()
@@ -163,15 +190,15 @@ class EnhancedClassifier:
         input_dim = X.shape[1]
         model = keras.Sequential([
             layers.Input(shape=(input_dim,)),
-            layers.Dense(64, activation="relu"),
-            layers.Dropout(0.3),
-            layers.Dense(32, activation="relu"),
-            layers.Dropout(0.2),
-            layers.Dense(16, activation="relu"),
+            layers.Dense(NN_LAYER_SIZES[0], activation="relu"),
+            layers.Dropout(NN_DROPOUT_RATES[0]),
+            layers.Dense(NN_LAYER_SIZES[1], activation="relu"),
+            layers.Dropout(NN_DROPOUT_RATES[1]),
+            layers.Dense(NN_LAYER_SIZES[2], activation="relu"),
             layers.Dense(1, activation="sigmoid"),
         ])
         model.compile(
-            optimizer=keras.optimizers.Adam(learning_rate=0.001),
+            optimizer=keras.optimizers.Adam(learning_rate=NN_LEARNING_RATE),
             loss="binary_crossentropy",
             metrics=["accuracy"],
         )
@@ -179,14 +206,14 @@ class EnhancedClassifier:
         model.fit(
             X_train_scaled, y_train,
             validation_data=(X_val_scaled, y_val),
-            epochs=50,
-            batch_size=32,
+            epochs=NN_EPOCHS,
+            batch_size=NN_BATCH_SIZE,
             verbose=0,
-            callbacks=[keras.callbacks.EarlyStopping(patience=5, restore_best_weights=True)],
+            callbacks=[keras.callbacks.EarlyStopping(patience=NN_EARLY_STOPPING_PATIENCE, restore_best_weights=True)],
         )
 
         y_prob = model.predict(X_val_scaled, verbose=0).flatten()
-        y_pred = (y_prob > 0.5).astype(int)
+        y_pred = (y_prob > NN_CONFIDENCE_THRESHOLD).astype(int)
 
         metrics = {
             "precision": float(precision_score(y_val, y_pred, zero_division=0)),
@@ -208,7 +235,7 @@ class EnhancedClassifier:
         from sklearn.preprocessing import StandardScaler
 
         X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
+            X, y, test_size=TRAIN_TEST_SPLIT, random_state=42, stratify=y
         )
 
         self.nn_scaler = StandardScaler()
@@ -216,10 +243,10 @@ class EnhancedClassifier:
         X_val_scaled = self.nn_scaler.transform(X_val)
 
         self.neural_network = MLPClassifier(
-            hidden_layer_sizes=(64, 32, 16),
+            hidden_layer_sizes=MLP_HIDDEN_LAYERS,
             activation="relu",
             solver="adam",
-            max_iter=200,
+            max_iter=MLP_MAX_ITER,
             random_state=42,
         )
         self.neural_network.fit(X_train_scaled, y_train)

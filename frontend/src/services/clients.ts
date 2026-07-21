@@ -179,8 +179,6 @@ export function createIntelligenceApi(api: AxiosInstance) {
       api.post("/intelligence/leads/generate", null, { params: { entity_id: entityId, entity_type: entityType } }),
   };
 }
-  };
-}
 
 export function createScreenshotsApi(api: AxiosInstance) {
   return {

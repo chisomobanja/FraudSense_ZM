@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { z } from "zod";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -17,6 +18,29 @@ const CUSTOM_TOOLTIP_STYLE = {
   itemStyle: { color: "#1A1A1A", fontSize: 12 },
 };
 
+const DashboardOverviewSchema = z.object({
+  total_transactions: z.number().int().nonnegative(),
+  transactions_24h: z.number().int().nonnegative(),
+  fraud_detected_24h: z.number().int().nonnegative(),
+  fraud_rate_24h: z.number().min(0).max(100),
+  open_alerts: z.number().int().nonnegative(),
+  open_cases: z.number().int().nonnegative(),
+  volume_24h_zmw: z.number().nonnegative(),
+  avg_fraud_score_24h: z.number().min(0).max(1),
+});
+
+const FraudTrendPointSchema = z.object({
+  date: z.string(),
+  total: z.number().int().nonnegative(),
+  fraud_count: z.number().int().nonnegative(),
+  avg_score: z.number().min(0).max(1),
+  fraud_rate: z.number().min(0).max(100),
+});
+
+const PHONE_REGEX = /^\+260\d{9,10}$/;
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_MS = 60000;
+
 interface LookupResult {
   phone_number: string;
   report_count: number;
@@ -26,18 +50,32 @@ interface LookupResult {
   categories: string[];
 }
 
+interface RecentTransaction {
+  id: string;
+  amount: number;
+  currency: string;
+  sender: string;
+  risk_level: "clean" | "low" | "medium" | "high" | "critical";
+  fraud_score: number;
+  provider: string;
+  created_at: string;
+}
+
 export function Dashboard() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [trend, setTrend] = useState<FraudTrendPoint[]>([]);
   const [riskDist, setRiskDist] = useState<{ name: string; value: number }[]>([]);
   const [merchants, setMerchants] = useState<{ category: string; avg_fraud_score: number; transaction_count: number }[]>([]);
-  const [recentActivity, setRecentActivity] = useState<Record<string, unknown>[]>([]);
+  const [recentActivity, setRecentActivity] = useState<RecentTransaction[]>([]);
   const [liveLog, setLiveLog] = useState<LiveTransaction["data"][]>([]);
   const [loading, setLoading] = useState(true);
   const [lookupQuery, setLookupQuery] = useState("");
   const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState("");
+  const [error, setError] = useState("");
+  const lookupAttemptsRef = useRef(0);
+  const lookupWindowRef = useRef(0);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -48,12 +86,22 @@ export function Dashboard() {
         dashboardApi.topMerchants(),
         dashboardApi.recentActivity(10),
       ]);
-      setOverview(overviewRes.data);
-      setTrend(trendRes.data);
+      if (!overviewRes?.data || !trendRes?.data) {
+        throw new Error("Invalid API response structure");
+      }
+      const validatedOverview = DashboardOverviewSchema.parse(overviewRes.data);
+      const validatedTrend = Array.isArray(trendRes.data)
+        ? trendRes.data.map((point: unknown) => FraudTrendPointSchema.parse(point))
+        : trendRes.data as FraudTrendPoint[];
+      setOverview(validatedOverview);
+      setTrend(validatedTrend);
       const dist = distRes.data.distribution as Record<string, number>;
       setRiskDist(Object.entries(dist).map(([name, value]) => ({ name, value })));
       setMerchants(merchantRes.data);
       setRecentActivity(activityRes.data);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      setError("Failed to load dashboard data");
     } finally {
       setLoading(false);
     }
@@ -80,15 +128,32 @@ export function Dashboard() {
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lookupQuery.trim()) return;
+    const trimmed = lookupQuery.trim();
+    if (!trimmed) return;
+
+    if (!PHONE_REGEX.test(trimmed)) {
+      setLookupError("Phone number lookup failed. Verify the format (+260XXXXXXXXX) and try again.");
+      return;
+    }
+
+    if (lookupAttemptsRef.current >= RATE_LIMIT_MAX && Date.now() - lookupWindowRef.current < RATE_LIMIT_WINDOW_MS) {
+      setLookupError("Rate limit exceeded. Try again in a moment.");
+      return;
+    }
+
+    lookupAttemptsRef.current += 1;
+    if (lookupWindowRef.current === 0) {
+      lookupWindowRef.current = Date.now();
+    }
+
     setLookupLoading(true);
     setLookupError("");
     setLookupResult(null);
     try {
-      const r = await communityApi.lookup(lookupQuery.trim());
+      const r = await communityApi.lookup(trimmed);
       setLookupResult(r.data);
     } catch {
-      setLookupError("Lookup failed. Please try again.");
+      setLookupError("Phone number lookup failed. Verify the format (+260XXXXXXXXX) and try again.");
     } finally {
       setLookupLoading(false);
     }
@@ -97,17 +162,17 @@ export function Dashboard() {
   if (loading) return <PageLoader />;
 
   const kpis = [
-    { label: "Transactions (24h)", value: (overview?.transactions_24h ?? 0).toLocaleString(), sub: `${(overview?.total_transactions ?? 0).toLocaleString()} total`, icon: ArrowLeftRight, accent: "#1565C0" },
-    { label: "Fraud Detected", value: overview?.fraud_detected_24h ?? 0, sub: `${overview?.fraud_rate_24h ?? 0}%`, icon: AlertTriangle, accent: "#E8192C" },
-    { label: "Open Alerts", value: overview?.open_alerts ?? 0, sub: "pending", icon: Bell, accent: "#FFB300" },
-    { label: "Active Cases", value: overview?.open_cases ?? 0, sub: "investigating", icon: FolderOpen, accent: "#00CC6A" },
+    { label: "Transactions — Last 24h", value: (overview?.transactions_24h ?? 0).toLocaleString(), sub: `${(overview?.total_transactions ?? 0).toLocaleString()} total`, icon: ArrowLeftRight, accent: "#1565C0" },
+    { label: "Fraud Detected — 24h", value: overview?.fraud_detected_24h ?? 0, sub: `${overview?.fraud_rate_24h ?? 0}%`, icon: AlertTriangle, accent: "#E8192C" },
+    { label: "Open Alerts — Pending", value: overview?.open_alerts ?? 0, sub: "pending", icon: Bell, accent: "#FFB300" },
+    { label: "Active Cases — Investigating", value: overview?.open_cases ?? 0, sub: "investigating", icon: FolderOpen, accent: "#00CC6A" },
   ];
 
   return (
     <div className="fade-in">
       <Header
         title="Dashboard"
-        subtitle="Real-time fraud intelligence overview"
+        subtitle="Real-time fraud intelligence—up to the second"
       />
 
       {/* Free Lookup */}
@@ -302,8 +367,7 @@ export function Dashboard() {
               <Activity size={14} className="text-text-muted" />
             </div>
             <div className="space-y-1">
-              {recentActivity.map((tx) => {
-                const t = tx as { id: string; amount: number; currency: string; sender: string; risk_level: string; fraud_score: number; provider: string; created_at: string };
+              {recentActivity.map((t) => {
                 return (
                   <div key={t.id} className="flex items-center justify-between py-2 hover:bg-[#F9FAFB] px-2 -mx-2 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">

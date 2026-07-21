@@ -1,7 +1,7 @@
 """Add new entity types (website, location, social_media, email, crypto_wallet)
 
-Revision ID: 0006
-Revises: 0005
+Revision ID: 0009
+Revises: 0008
 Create Date: 2026-07-17 00:00:00.000000
 
 """
@@ -10,8 +10,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0006"
-down_revision: Union[str, None] = "0005"
+revision: str = "0009"
+down_revision: Union[str, None] = "0008"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -54,7 +54,6 @@ def upgrade() -> None:
         sa.Column("source", sa.String(50), nullable=True),
         sa.Column("created_at", sa.DateTime(), server_default=sa.func.now()),
     )
-    op.create_index("ix_entity_tags_entity_id", "entity_tags", ["entity_id"])
     op.create_index("ix_entity_tags_tag", "entity_tags", ["tag"])
 
     op.add_column(
@@ -74,5 +73,4 @@ def downgrade() -> None:
     op.drop_index("ix_entity_relationships_type", table_name="entity_relationships")
     op.drop_column("entity_relationships", "last_seen")
     op.drop_index("ix_entity_tags_tag", table_name="entity_tags")
-    op.drop_index("ix_entity_tags_entity_id", table_name="entity_tags")
     op.drop_table("entity_tags")

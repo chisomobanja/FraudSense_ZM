@@ -156,14 +156,14 @@ export function Intelligence() {
                   <div key={i} className="px-3 py-2 border border-border">
                     <div className="flex justify-between mb-1">
                       <span className="text-xs text-text-muted font-mono">
-                        ID: {(c as Record<string, unknown>).community_id}
+                        ID: {String((c as Record<string, unknown>).community_id ?? "")}
                       </span>
                       <span className="text-xs text-fraud font-bold">
-                        {(Number((c as Record<string, unknown>).fraud_score || 0) * 100).toFixed(0)}%
+                        {((Number((c as Record<string, unknown>).fraud_score) || 0) * 100).toFixed(0)}%
                       </span>
                     </div>
                     <p className="text-xs text-text-secondary">
-                      {(c as Record<string, unknown>).size} entities
+                      {String((c as Record<string, unknown>).size ?? "")} entities
                     </p>
                   </div>
                 ))}
@@ -212,7 +212,7 @@ export function Intelligence() {
                         <div className="flex justify-between items-start mb-2">
                           <div>
                             <h3 className="text-text-primary font-semibold text-sm">
-                              Community {(comm as Record<string, unknown>).community_id}
+                              Community {String((comm as Record<string, unknown>).community_id ?? "")}
                             </h3>
                             <p className="text-xs text-text-muted mt-1">
                               Type: {String(comm.type || "unknown").replace(/_/g, " ")}
@@ -220,10 +220,10 @@ export function Intelligence() {
                           </div>
                           <span className={clsx(
                             "px-2 py-1 text-xs font-bold",
-                            (comm.confidence || 0) > 0.7 ? "bg-fraud text-white" :
-                            (comm.confidence || 0) > 0.4 ? "bg-warning text-black" : "bg-elevated text-text-muted"
+                            (Number(comm.confidence) || 0) > 0.7 ? "bg-fraud text-white" :
+                            (Number(comm.confidence) || 0) > 0.4 ? "bg-warning text-black" : "bg-elevated text-text-muted"
                           )}>
-                            {((comm.confidence || 0) as number * 100).toFixed(0)}%
+                            {((Number(comm.confidence) || 0) * 100).toFixed(0)}%
                           </span>
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-xs text-text-secondary">

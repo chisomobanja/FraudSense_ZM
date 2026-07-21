@@ -8,6 +8,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from app.api.v1 import (
     alerts,
@@ -74,6 +77,8 @@ def _versioned_routers() -> Iterable:
 def create_app() -> FastAPI:
     startup = StartupCoordinator()
 
+    limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         logger.info("fraudsense_startup", version=settings.VERSION, env=settings.ENVIRONMENT)
@@ -89,6 +94,9 @@ def create_app() -> FastAPI:
         redoc_url="/redoc",
         lifespan=lifespan,
     )
+
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
     @app.middleware("http")
     async def check_model_updates(request: Request, call_next):

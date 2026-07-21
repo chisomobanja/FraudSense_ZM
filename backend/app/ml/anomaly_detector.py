@@ -3,7 +3,7 @@ import numpy as np
 import joblib
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
-from typing import Tuple
+from typing import Tuple, Dict
 from app.config import settings
 import structlog
 
@@ -11,6 +11,9 @@ logger = structlog.get_logger()
 
 MODEL_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "anomaly_detector.pkl")
 SCALER_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "anomaly_scaler.pkl")
+
+ANOMALY_SCORE_LOWER_BOUND = 0.3
+ANOMALY_SCORE_UPPER_BOUND = 0.7
 
 
 class AnomalyDetector:
@@ -81,7 +84,7 @@ class AnomalyDetector:
             features_2d = features.reshape(1, -1)
             scaled = self.scaler.transform(features_2d)
             raw_score = float(-self.model.score_samples(scaled)[0])
-            normalized = float(np.clip((raw_score - 0.3) / 0.7, 0.0, 1.0))
+            normalized = float(np.clip((raw_score - ANOMALY_SCORE_LOWER_BOUND) / ANOMALY_SCORE_UPPER_BOUND, 0.0, 1.0))
             return normalized
         except Exception:
             return settings.ANOMALY_DETECTOR_FAIL_SCORE

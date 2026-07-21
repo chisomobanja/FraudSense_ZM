@@ -336,17 +336,15 @@ export function Entities() {
                             <span>{network?.edges?.length ?? 0} edges</span>
                             <span>{selectedEntity.is_flagged ? "FLAGGED" : "WATCH"}</span>
                           </div>
-                        </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </div>
     </div>
   );

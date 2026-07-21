@@ -2,42 +2,93 @@ import os
 import numpy as np
 import joblib
 import xgboost as xgb
-from typing import Tuple, List
+from typing import Tuple, List, Dict
 from app.ml.feature_engineering import extract_features, FEATURE_NAMES
 from app.config import settings
 import structlog
+from contextvars import ContextVar
 
+request_id_ctx: ContextVar[str] = ContextVar("request_id", default="")
 logger = structlog.get_logger()
 
 MODEL_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "fraud_classifier.pkl")
 
 
+class FraudClassificationThresholds:
+    VERY_HIGH_SCORE = 0.8
+    ELEVATED_SCORE = 0.6
+    LARGE_TRANSACTION_AMOUNT = 10000
+    UNUSUAL_HOUR_START = 5
+    UNUSUAL_HOUR_END = 23
+    HIGH_RISK_MERCHANTS = ("betting_gambling", "crypto_exchange")
+
+
 class FraudClassifier:
+    """
+    XGBoost-based fraud classification model.
+
+    Provides training, inference, and explainability for transaction fraud scoring.
+    Models are persisted to disk and can be loaded on initialization.
+
+    Attributes:
+        model: Trained XGBClassifier instance
+        is_loaded: Boolean indicating if model is ready for inference
+    """
+
     def __init__(self):
         self.model: xgb.XGBClassifier = None
         self.is_loaded = False
 
     def load(self, path: str = None) -> bool:
+        """
+        Load a trained model from disk.
+
+        Args:
+            path: Optional custom path to model file. Defaults to MODEL_PATH.
+
+        Returns:
+            True if model loaded successfully, False otherwise.
+        """
         load_path = path or MODEL_PATH
+        request_id = request_id_ctx.get()
         if os.path.exists(load_path):
             try:
                 self.model = joblib.load(load_path)
                 self.is_loaded = True
-                logger.info("fraud_classifier_loaded", path=load_path)
+                logger.info("fraud_classifier_loaded", path=load_path, request_id=request_id)
                 return True
             except Exception as e:
-                logger.error("fraud_classifier_load_failed", error=str(e))
+                logger.error("fraud_classifier_load_failed", error=str(e), request_id=request_id)
         return False
 
     def save(self, path: str = None) -> None:
+        """Persist the current model to disk."""
         save_path = path or MODEL_PATH
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
         joblib.dump(self.model, save_path)
         logger.info("fraud_classifier_saved", path=save_path)
 
     def train(self, X: np.ndarray, y: np.ndarray) -> dict:
+        """
+        Train the XGBoost classifier on labeled transaction data.
+
+        Args:
+            X: Feature matrix of shape (n_samples, n_features)
+            y: Label vector where 1 = fraud, 0 = legitimate
+
+        Returns:
+            Dictionary with precision, recall, f1, and auc metrics
+        """
         from sklearn.model_selection import train_test_split
         from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
+
+        request_id = request_id_ctx.get()
+        logger.info(
+            "fraud_classifier_training_started",
+            request_id=request_id,
+            training_samples=len(X),
+            positive_samples=(y == 1).sum(),
+        )
 
         X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
@@ -74,10 +125,23 @@ class FraudClassifier:
         os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
         joblib.dump(self.model, MODEL_PATH)
         self.is_loaded = True
-        logger.info("fraud_classifier_trained", metrics=metrics)
+        logger.info("fraud_classifier_trained", metrics=metrics, request_id=request_id)
         return metrics
 
     def predict(self, transaction: dict) -> Tuple[float, List[str]]:
+        """
+        Classify a single transaction as fraud or legitimate.
+
+        Args:
+            transaction: Transaction dict with fields like amount, sender, merchant_category
+
+        Returns:
+            Tuple of (fraud_probability, reasons list)
+            Probability ranges 0.0 (legitimate) to 1.0 (fraud)
+
+        Raises:
+            ValueError: If transaction dict missing required fields
+        """
         if not self.is_loaded:
             return settings.FRAUD_CLASSIFIER_FAIL_SCORE, ["model_not_loaded"]
 
@@ -88,6 +152,15 @@ class FraudClassifier:
         return prob, reasons
 
     def predict_batch(self, transactions: list) -> List[Tuple[float, List[str]]]:
+        """
+        Classify multiple transactions.
+
+        Args:
+            transactions: List of transaction dicts
+
+        Returns:
+            List of (fraud_probability, reasons) tuples
+        """
         if not self.is_loaded:
             return [(settings.FRAUD_CLASSIFIER_FAIL_SCORE, ["model_not_loaded"]) for _ in transactions]
         results = []
@@ -96,14 +169,17 @@ class FraudClassifier:
         return results
 
     def _explain(self, transaction: dict, features: np.ndarray, score: float) -> List[str]:
+        """Generate human-readable reasons for the fraud score."""
         reasons = []
-        if score > 0.8:
+        thresholds = FraudClassificationThresholds
+
+        if score > thresholds.VERY_HIGH_SCORE:
             reasons.append("Very high fraud probability from classifier")
-        elif score > 0.6:
+        elif score > thresholds.ELEVATED_SCORE:
             reasons.append("Elevated fraud probability from classifier")
 
         amount = transaction.get("amount", 0)
-        if amount > 10000:
+        if amount > thresholds.LARGE_TRANSACTION_AMOUNT:
             reasons.append(f"Large transaction: {amount} ZMW")
         if transaction.get("is_vpn"):
             reasons.append("VPN/anonymizer detected")
@@ -111,18 +187,24 @@ class FraudClassifier:
             reasons.append("Proxy server detected")
 
         hour = features[2]
-        if hour < 5 or hour >= 23:
+        if hour < thresholds.UNUSUAL_HOUR_START or hour >= thresholds.UNUSUAL_HOUR_END:
             reasons.append(f"Unusual transaction time: {int(hour)}:00")
 
         mc = transaction.get("merchant_category", "")
-        if mc in ("betting_gambling", "crypto_exchange"):
+        if mc in thresholds.HIGH_RISK_MERCHANTS:
             reasons.append(f"High-risk merchant category: {mc}")
 
         if not reasons:
             reasons.append("Flagged by fraud classifier")
         return reasons
 
-    def get_feature_importance(self) -> dict:
+    def get_feature_importance(self) -> Dict[str, float]:
+        """
+        Get feature importance scores from the trained model.
+
+        Returns:
+            Dictionary mapping feature names to importance scores
+        """
         if not self.is_loaded:
             return {}
         importance = self.model.feature_importances_
