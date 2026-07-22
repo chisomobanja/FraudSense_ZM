@@ -16,6 +16,7 @@ import {
   BarChart3,
   Search,
   Shield,
+  Fingerprint,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { to: "/billing", icon: CreditCard, label: "Billing" },
   { to: "/users", icon: Users, label: "Users" },
   { to: "/intelligence", icon: Search, label: "Intelligence" },
+  { to: "/leads", icon: Fingerprint, label: "Lead Intel" },
   { to: "/research", icon: BookOpen, label: "Research" },
   { to: "/community-ops", icon: Database, label: "Community Ops" },
   { to: "/campaigns", icon: Shield, label: "Campaigns" },

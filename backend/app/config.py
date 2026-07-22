@@ -101,6 +101,18 @@ class Settings(BaseSettings):
     CAMPAIGN_DETECTION_INTERVAL_MINUTES: int = 15
     CAMPAIGN_MIN_CONFIDENCE: float = 0.5
 
+    # Lead intelligence external API keys
+    VIRUSTOTAL_API_KEY: str = ""
+    HIBP_API_KEY: str = ""
+    SHODAN_API_KEY: str = ""
+    SCAMADVISER_API_KEY: str = ""
+
+    # Lead intelligence thresholds
+    LEAD_DOMAIN_AGE_CRITICAL_DAYS: int = 30
+    LEAD_DOMAIN_AGE_WARNING_DAYS: int = 180
+    LEAD_COMPANY_AGE_CRITICAL_DAYS: int = 90
+    LEAD_SCAM_CONFIDENCE_THRESHOLD: float = 0.7
+
     # Autoencoder
     AUTOENCODER_FAIL_SCORE: float = 0.5
 

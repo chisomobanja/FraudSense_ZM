@@ -20,6 +20,7 @@ import { Billing } from "./pages/Billing";
 import { Training } from "./pages/Training";
 import { Intelligence } from "./pages/Intelligence";
 import { Campaigns } from "./pages/Campaigns";
+import { Leads } from "./pages/Leads";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -61,6 +62,7 @@ function AppRoutes() {
         {isAdmin && <Route path="users" element={<Users />} />}
         <Route path="intelligence" element={<Intelligence />} />
         <Route path="campaigns" element={<Campaigns />} />
+        <Route path="leads" element={<Leads />} />
         <Route path="research" element={<Research />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

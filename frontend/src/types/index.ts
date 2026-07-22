@@ -318,3 +318,53 @@ export interface TrainingOverview {
   total_legit: number;
   recent_batches: TrainingBatch[];
 }
+
+export type InputType = "domain" | "company" | "phone" | "email" | "person";
+export type FindingStatus = "clean" | "info" | "warning" | "critical";
+export type LeadRiskLevel = "safe" | "suspicious" | "likely_fraud" | "confirmed_scam";
+
+export interface LeadFinding {
+  id: string;
+  check_type: string;
+  status: FindingStatus;
+  title: string;
+  description: string | null;
+  score_impact: number;
+  source: string | null;
+  source_url: string | null;
+  details: Record<string, unknown>;
+  occurred_at: string | null;
+  created_at: string | null;
+}
+
+export interface TimelineEvent {
+  event_date: string;
+  title: string;
+  description: string | null;
+  check_type: string;
+  status: FindingStatus;
+  source: string | null;
+}
+
+export interface LeadInvestigation {
+  id: string;
+  input_type: InputType;
+  input_value: string;
+  normalized_value: string | null;
+  overall_score: number;
+  risk_level: LeadRiskLevel;
+  verdict: string;
+  summary: string | null;
+  finding_count: number;
+  critical_count: number;
+  warning_count: number;
+  info_count: number;
+  clean_count: number;
+  completed: boolean;
+  created_by: string | null;
+  created_at: string;
+  completed_at: string | null;
+  findings: LeadFinding[];
+  timeline: TimelineEvent[];
+  grouped_findings: Record<string, LeadFinding[]>;
+}

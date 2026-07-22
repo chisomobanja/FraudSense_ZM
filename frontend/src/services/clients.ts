@@ -180,6 +180,16 @@ export function createIntelligenceApi(api: AxiosInstance) {
   };
 }
 
+export function createLeadsApi(api: AxiosInstance) {
+  return {
+    investigate: (inputType: string, inputValue: string) =>
+      api.post("/leads/investigate", null, { params: { input_type: inputType, input_value: inputValue } }),
+    list: (params?: { skip?: number; limit?: number; input_type?: string; risk_level?: string }) =>
+      api.get("/leads/investigations", { params }),
+    get: (id: string) => api.get(`/leads/investigations/${id}`),
+  };
+}
+
 export function createScreenshotsApi(api: AxiosInstance) {
   return {
     upload: (file: File, notes?: string) => {
