@@ -104,7 +104,7 @@ export function Research() {
       </div>
 
       <div className="flex items-center gap-4 mb-8">
-        <div className="flex items-center border border-border bg-white flex-1 max-w-sm">
+        <div className="flex items-center border border-border bg-elevated flex-1 max-w-sm">
           <Search size={14} className="text-text-muted ml-3 shrink-0" />
           <input
             value={search}
@@ -121,8 +121,8 @@ export function Research() {
               className={clsx(
                 "px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
                 statusFilter === f.key
-                  ? "bg-[#1A1A1A] text-white"
-                  : "bg-[#F3F4F6] text-text-muted hover:text-text-primary"
+                  ? "bg-fraud text-white"
+                  : "bg-elevated text-text-muted hover:text-text-primary"
               )}
             >
               {f.label} ({f.count})
@@ -179,8 +179,8 @@ export function Research() {
                         className={clsx(
                           "w-full text-left px-3 py-3 transition-colors border",
                           selectedId === technique.id
-                            ? "bg-[#F3F4F6] border-border"
-                            : "border-transparent hover:bg-[#F9FAFB] hover:border-border"
+                            ? "bg-elevated border-border"
+                            : "border-transparent hover:bg-elevated hover:border-border"
                         )}
                       >
                         <div className="flex items-center gap-2 mb-1">
@@ -218,9 +218,9 @@ export function Research() {
       {/* Slide-in research detail panel */}
       {detail && (
         <>
-          <div className="fixed inset-0 bg-black/5 z-40" onClick={handleClose} />
-          <div className="fixed top-0 right-0 h-full w-[520px] bg-white border-l border-border z-50 overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-border z-10">
+          <div className="fixed inset-0 bg-[#1A1A1A]/60 z-40" onClick={handleClose} />
+          <div className="fixed top-0 right-0 h-full w-[520px] bg-surface border-l border-border z-50 overflow-y-auto">
+            <div className="sticky top-0 bg-surface border-b border-border z-10">
               <div className="flex items-center justify-between px-6 py-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -233,7 +233,7 @@ export function Research() {
                   <X size={16} />
                 </button>
               </div>
-              <p className="px-6 pb-3 text-[11px] text-text-muted font-mono">
+              <p className="px-6 pb-3 text-[10px] text-text-muted font-mono uppercase tracking-wider">
                 {detail.tactic?.name || "Research"} / {detail.id}
               </p>
             </div>
@@ -301,7 +301,7 @@ export function Research() {
                     {detail.data_sources.map((ds, i) => (
                       <span
                         key={i}
-                        className="text-xs text-text-secondary px-2.5 py-1 border border-border bg-[#F9FAFB]"
+                        className="text-xs text-text-secondary px-2.5 py-1 border border-border bg-elevated"
                       >
                         {ds}
                       </span>
@@ -319,7 +319,7 @@ export function Research() {
                   <div className="border border-border">
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="bg-[#F9FAFB] text-[9px] font-semibold uppercase tracking-wider text-text-muted">
+                        <tr className="bg-elevated text-[9px] font-semibold uppercase tracking-wider text-text-muted">
                           <th className="px-3 py-2">Date</th>
                           <th className="px-3 py-2">Event</th>
                           <th className="px-3 py-2 text-right">Score</th>
@@ -351,7 +351,7 @@ export function Research() {
       )}
 
       {detailLoading && selectedId && !detail && (
-        <div className="fixed top-0 right-0 h-full w-[520px] bg-white border-l border-border z-50 flex items-center justify-center">
+        <div className="fixed top-0 right-0 h-full w-[520px] bg-surface border-l border-border z-50 flex items-center justify-center">
           <p className="text-sm text-text-muted">Loading...</p>
         </div>
       )}

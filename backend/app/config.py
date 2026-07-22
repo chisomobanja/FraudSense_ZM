@@ -102,7 +102,9 @@ class Settings(BaseSettings):
     CAMPAIGN_MIN_CONFIDENCE: float = 0.5
 
     # Lead intelligence external API keys
+    HUNTER_IO_API_KEY: str = ""
     VIRUSTOTAL_API_KEY: str = ""
+    ABUSEIPDB_API_KEY: str = ""
     HIBP_API_KEY: str = ""
     SHODAN_API_KEY: str = ""
     SCAMADVISER_API_KEY: str = ""

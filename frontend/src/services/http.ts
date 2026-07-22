@@ -35,8 +35,11 @@ export function createApiClient(
     (response) => response,
     (error) => {
       if (error.response?.status === 401) {
-        sessionStore.clearSession();
-        unauthorizedHandler.onUnauthorized();
+        const url = error.config?.url || "";
+        if (!url.includes("/auth/")) {
+          sessionStore.clearSession();
+          unauthorizedHandler.onUnauthorized();
+        }
       }
       return Promise.reject(error);
     }

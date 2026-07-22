@@ -193,3 +193,13 @@ FraudSense will build a structured fraud technique taxonomy modeled after MITRE 
 - Velocity rules in config.py:53
 - Technique IDs follow format: FZ-TXXX (FZ = FraudSense Zambia, T = Technique, XXX = number)
 - Tactic IDs follow format: FZ-TAXXX (TA = Tactic)
+
+### Running
+- **Backend**: `ML_MODELS_PATH=/tmp/opencode/ml_models .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8001` in `backend/`
+- **Frontend**: `python3 spa_server.py dist/ 3000` in project root
+- **Default admin**: admin@fraudsense.com / admin123
+- **Default analyst**: analyst@fraudsense.com / analyst123
+- Seeded data auto-populates on fresh DB (checks tx count > 50 before seeding)
+- Docker uvicorn on port 8000 (root), dev instance on 8001 (user)
+- bcrypt pinned to <5 for passlib 1.7.4 compat
+- ML_MODELS_PATH must point to a writable dir with feature_stats.json; `/tmp/opencode/ml_models` has the file

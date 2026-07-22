@@ -1,16 +1,29 @@
 """
-Train ML models on REAL annotated screenshot samples from the database.
-Synthetic data is not used - the model learns exclusively from confirmed
-human-annotated real transactions.
+Train ML models on real transaction data.
+Supports CSV files (Colab/standalone) and database (production).
 
 Usage:
-  python train_models.py           # skip if models already exist AND no new data
-  python train_models.py --force   # always retrain (used by auto-retrain & /models/retrain API)
+  # Database mode (production)
+  python train_models.py                        # skip if models exist
+  python train_models.py --force                # retrain
+
+  # CSV mode with auto-detection
+  python train_models.py --csv data.csv
+
+  # CSV mode with explicit dataset type
+  python train_models.py --csv data.csv --dataset-type archive11
+
+  # CSV mode with custom column mapping
+  python train_models.py --csv data.csv --column-map '{"amount": "TX_AMOUNT", "is_fraud": "IS_FRAUD"}'
+
+  # Quick test with sample limit
+  python train_models.py --csv data.csv --sample 1000
 """
 import os
 import sys
 import json
 import argparse
+import csv
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -38,131 +51,402 @@ ANOMALY_PATH    = os.path.join(MODEL_DIR, "anomaly_detector.pkl")
 BEHAVIORAL_PATH = os.path.join(MODEL_DIR, "behavioral_model.pkl")
 METRICS_PATH    = os.path.join(MODEL_DIR, "metrics.json")
 
+# ── Column Mapping Presets ────────────────────────────────────────────────────
+# Maps target_field -> source_column_name.
+# target_field is consumed by extract_features().
+# If source_column_name is None or missing, the field gets a default.
+
+COLUMN_MAP_PRESETS = {
+    "basic_tx": {
+        "amount": "TX_AMOUNT",
+        "sender_account": "SENDER_ACCOUNT_ID",
+        "receiver_account": "RECEIVER_ACCOUNT_ID",
+        "is_fraud": "IS_FRAUD",
+        "timestamp": "TIMESTAMP",
+        "merchant_category": "TX_TYPE",
+        "currency": None,
+        "provider": None,
+        "payment_method": None,
+        "location_country": None,
+        "location_city": None,
+        "is_vpn": None,
+        "is_proxy": None,
+    },
+    "archive11": {
+        "amount": "amount",
+        "sender_account": "account_id",
+        "receiver_account": None,
+        "is_fraud": "is_fraud",
+        "timestamp": "timestamp",
+        "merchant_category": "merchant_category",
+        "provider": "device_type",
+        "payment_method": "card_present",
+        "location_country": "merchant_country",
+        "location_city": None,
+        "is_vpn": None,
+        "is_proxy": None,
+        "currency": None,
+    },
+    "synthetic": {
+        "amount": "amount",
+        "sender_account": "user_id",
+        "receiver_account": None,
+        "is_fraud": "is_fraud",
+        "timestamp": None,
+        "merchant_category": "merchant_category",
+        "provider": None,
+        "payment_method": "transaction_type",
+        "location_country": "country",
+        "location_city": None,
+        "is_vpn": None,
+        "is_proxy": None,
+        "currency": None,
+    },
+    "onlinefraud": {
+        "amount": "amount",
+        "sender_account": "nameOrig",
+        "receiver_account": "nameDest",
+        "is_fraud": "isFraud",
+        "timestamp": None,
+        "merchant_category": "type",
+        "provider": None,
+        "payment_method": None,
+        "location_country": None,
+        "location_city": None,
+        "is_vpn": None,
+        "is_proxy": None,
+        "currency": None,
+    },
+    "creditcard": {
+        "amount": "Amount",
+        "is_fraud": "Class",
+        "timestamp": "Time",
+        "sender_account": None,
+        "receiver_account": None,
+        "merchant_category": None,
+        "provider": None,
+        "payment_method": None,
+        "location_country": None,
+        "location_city": None,
+        "is_vpn": None,
+        "is_proxy": None,
+        "currency": None,
+    },
+}
+
+DATASET_SIGNATURES = {
+    "basic_tx": {"TX_AMOUNT", "SENDER_ACCOUNT_ID", "IS_FRAUD"},
+    "archive11": {"account_id", "merchant_category", "mcc_code", "card_present", "is_fraud"},
+    "synthetic": {"user_id", "transaction_type", "device_risk_score", "is_fraud"},
+    "onlinefraud": {"nameOrig", "nameDest", "oldbalanceOrg", "newbalanceDest", "isFraud"},
+    "creditcard": {"V1", "Amount", "Class"},
+}
+
+VALID_TARGET_FIELDS = {
+    "amount", "currency", "sender_account", "receiver_account",
+    "provider", "payment_method", "merchant_category",
+    "location_country", "location_city", "is_vpn", "is_proxy",
+    "is_fraud", "timestamp",
+}
+
+
+def detect_dataset_type(columns: list) -> str | None:
+    """Auto-detect dataset type by matching column names against known signatures."""
+    col_set = {c.lower() for c in columns}
+    best_match = None
+    best_score = 0
+    for dtype, sig in DATASET_SIGNATURES.items():
+        score = sum(1 for s in sig if s.lower() in col_set)
+        if score > best_score:
+            best_score = score
+            best_match = dtype
+    return best_match if best_score >= 2 else None
+
+
+def parse_column_map(json_str: str) -> dict:
+    """Parse a JSON column mapping string and validate target fields."""
+    try:
+        mapping = json.loads(json_str)
+    except json.JSONDecodeError as e:
+        print(f"  ERROR: Invalid JSON in --column-map: {e}")
+        sys.exit(1)
+    for key in mapping:
+        if key not in VALID_TARGET_FIELDS:
+            print(f"  WARNING: Unknown target field '{key}' in column map (ignored)")
+    return mapping
+
+
+def read_csv_with_mapping(csv_path: str, column_map: dict, sample_limit: int = None) -> tuple:
+    """
+    Read a CSV file and map columns according to column_map.
+    Returns (transactions, labels).
+    """
+    transactions = []
+    labels = []
+
+    with open(csv_path, newline="") as f:
+        reader = csv.DictReader(f)
+        source_columns = reader.fieldnames or []
+
+        source_to_target = {}
+        for target_field, source_col in column_map.items():
+            if target_field == "is_fraud":
+                continue
+            if source_col is not None and source_col in source_columns:
+                source_to_target[source_col] = target_field
+
+        fraud_col = column_map.get("is_fraud")
+        has_fraud_col = fraud_col is not None and fraud_col in source_columns
+
+        print(f"  Source columns: {source_columns}")
+        print(f"  Applied mapping: {source_to_target}")
+        if has_fraud_col:
+            print(f"  Fraud label column: {fraud_col}")
+
+        for i, row in enumerate(reader):
+            if sample_limit is not None and i >= sample_limit:
+                break
+
+            tx = {
+                "amount": 0.0,
+                "currency": "ZMW",
+                "sender_account": "",
+                "receiver_account": "",
+                "provider": "unknown",
+                "payment_method": "mobile_money",
+                "merchant_category": "mobile_money_transfer",
+                "location_country": "ZM",
+                "location_city": "",
+                "is_vpn": False,
+                "is_proxy": False,
+            }
+
+            for source_col, target_field in source_to_target.items():
+                val = row.get(source_col, "")
+                if target_field == "amount":
+                    tx["amount"] = float(val) if val else 0.0
+                elif target_field == "currency":
+                    tx["currency"] = val or "ZMW"
+                elif target_field == "sender_account":
+                    tx["sender_account"] = val or ""
+                elif target_field == "receiver_account":
+                    tx["receiver_account"] = val or ""
+                elif target_field == "provider":
+                    tx["provider"] = (val or "unknown").lower()
+                elif target_field == "payment_method":
+                    if isinstance(val, str) and val in ("0", "1"):
+                        tx["payment_method"] = "card" if val == "1" else "mobile_money"
+                    else:
+                        tx["payment_method"] = (val or "mobile_money").lower()
+                elif target_field == "merchant_category":
+                    tx["merchant_category"] = (val or "mobile_money_transfer").lower().replace(" ", "_")
+                elif target_field == "location_country":
+                    tx["location_country"] = val or "ZM"
+                elif target_field == "location_city":
+                    tx["location_city"] = val or ""
+                elif target_field == "is_vpn":
+                    tx["is_vpn"] = bool(int(val)) if val else False
+                elif target_field == "is_proxy":
+                    tx["is_proxy"] = bool(int(val)) if val else False
+                elif target_field == "timestamp":
+                    tx["timestamp"] = val
+
+            transactions.append(tx)
+
+            if has_fraud_col:
+                raw = row.get(fraud_col, "0")
+                if isinstance(raw, str):
+                    labels.append(1 if raw.lower() in ("true", "1", "yes") else 0)
+                else:
+                    labels.append(1 if raw else 0)
+            else:
+                labels.append(0)
+
+    return transactions, labels
+
+
+# ── Argument parsing ──────────────────────────────────────────────────────────
 parser = argparse.ArgumentParser()
+parser.add_argument("--csv", type=str, default=None, help="Path to CSV file")
+parser.add_argument("--dataset-type", type=str, default="auto",
+                    choices=["auto", "basic_tx", "archive11", "synthetic", "onlinefraud", "creditcard", "custom"],
+                    help="Preset dataset format")
+parser.add_argument("--column-map", type=str, default=None,
+                    help='JSON string mapping source columns to target: {"amount": "TX_AMOUNT", ...}')
 parser.add_argument("--force", action="store_true", help="Retrain even if models exist")
+parser.add_argument("--sample", type=int, default=None, help="Limit to N rows for quick testing")
 args = parser.parse_args()
 
 ALL_EXIST = all(os.path.exists(p) for p in [CLASSIFIER_PATH, ANOMALY_PATH, BEHAVIORAL_PATH])
 if ALL_EXIST and not args.force:
     print("==> All ML models already trained. Skipping. (use --force to retrain)")
-    # Release lock
     fcntl.lockf(lock_file, fcntl.LOCK_UN)
     sys.exit(0)
 
-# ── Load real annotated samples from database ─────────────────────────────────
-print("==> Loading real annotated screenshots from database...")
-
-import psycopg2
-
-db_url = settings.DATABASE_SYNC_URL  # e.g. postgresql://user:pass@host:5432/db
 transactions = []
 labels = []
+training_mode = "csv_input" if args.csv else "database"
 
-try:
-    conn = psycopg2.connect(db_url)
-    cur = conn.cursor()
-    # LIMIT 20000 to prevent memory crashes (OOM) as dataset grows.
-    # Latest samples are usually more representative of current fraud trends.
-    cur.execute("""
-        SELECT
-            amount, currency, sender_account, receiver_account,
-            provider, payment_method, merchant_category,
-            location_city, is_vpn, is_proxy, is_fraud
-        FROM screenshot_samples
-        WHERE status = 'annotated'
-          AND amount IS NOT NULL
-          AND sender_account IS NOT NULL
-          AND receiver_account IS NOT NULL
-          AND is_fraud IS NOT NULL
-        ORDER BY reviewed_at DESC
-        LIMIT 20000
-    """)
-    rows = cur.fetchall()
-    cur.close()
-    conn.close()
+# ── Load from CSV file ────────────────────────────────────────────────────────
+if args.csv:
+    print(f"==> Loading transaction data from CSV: {args.csv}")
+    if not os.path.exists(args.csv):
+        print(f"  ERROR: CSV file not found: {args.csv}")
+        sys.exit(1)
 
-    # Process in reverse because we ordered DESC for the limit
-    rows = rows[::-1]
+    with open(args.csv, newline="") as f:
+        reader = csv.DictReader(f)
+        source_columns = reader.fieldnames or []
 
-    for row in rows:
-        (amount, currency, sender_account, receiver_account,
-         provider, payment_method, merchant_category,
-         location_city, is_vpn, is_proxy, is_fraud) = row
+    print(f"  Detected columns: {source_columns}")
 
-        tx = {
-            "amount": float(amount or 0),
-            "currency": currency or "ZMW",
-            "sender_account": sender_account or "",
-            "receiver_account": receiver_account or "",
-            "provider": (provider or "unknown").lower(),
-            "payment_method": payment_method or "mobile_money",
-            "merchant_category": merchant_category or "mobile_money_transfer",
-            "location_country": "ZM",
-            "location_city": location_city or "",
-            "is_vpn": bool(is_vpn),
-            "is_proxy": bool(is_proxy),
-        }
-        transactions.append(tx)
-        labels.append(1 if is_fraud else 0)
+    column_map = None
+    if args.column_map:
+        column_map = parse_column_map(args.column_map)
+        print(f"  Using custom column map from --column-map")
+    elif args.dataset_type and args.dataset_type != "auto" and args.dataset_type != "custom":
+        column_map = COLUMN_MAP_PRESETS.get(args.dataset_type)
+        print(f"  Using preset column map: {args.dataset_type}")
+    elif args.dataset_type == "auto":
+        detected = detect_dataset_type(source_columns)
+        if detected:
+            column_map = COLUMN_MAP_PRESETS[detected]
+            print(f"  Auto-detected dataset type: {detected}")
+        else:
+            print("  Could not auto-detect dataset type. Trying best-effort mapping...")
 
-    print(f"  Loaded {len(transactions)} annotated samples from database.")
+    if column_map is None:
+        column_map = {"is_fraud": "is_fraud" if "is_fraud" in source_columns else None}
+        for col in source_columns:
+            cl = col.lower()
+            if cl in ("amount", "tx_amount", "transaction_amount", "value"):
+                column_map["amount"] = col
+            elif cl in ("sender", "sender_account", "sender_id", "user_id", "account_id", "nameorig"):
+                column_map.setdefault("sender_account", col)
+            elif cl in ("receiver", "receiver_account", "receiver_id", "namedest"):
+                column_map.setdefault("receiver_account", col)
+            elif cl in ("timestamp", "time", "date", "transaction_date"):
+                column_map.setdefault("timestamp", col)
+            elif cl in ("merchant_category", "category", "tx_type", "type", "transaction_type"):
+                column_map.setdefault("merchant_category", col)
+        print(f"  Using best-effort column map: {column_map}")
 
-except Exception as e:
-    print(f"  ERROR connecting to database: {e}")
-    print("  Cannot train without real data. Exiting.")
-    sys.exit(1)
+    transactions, labels = read_csv_with_mapping(args.csv, column_map, args.sample)
 
-# ── Also load from UI-uploaded training_samples ────────────────────────────────
-try:
-    conn2 = psycopg2.connect(db_url)
-    cur2 = conn2.cursor()
-    cur2.execute("""
-        SELECT
-            amount, currency, sender_account, receiver_account,
-            provider, payment_method, merchant_category,
-            is_vpn, is_proxy, is_fraud
-        FROM training_samples
-        ORDER BY created_at DESC
-        LIMIT 50000
-    """)
-    ts_rows = cur2.fetchall()
-    cur2.close()
-    conn2.close()
+    print(f"  Loaded {len(transactions)} transactions from CSV.")
+    if len(transactions) == 0:
+        print("  ERROR: CSV file is empty or has no matching columns.")
+        sys.exit(1)
 
-    ts_rows = ts_rows[::-1]
-    for row in ts_rows:
-        (amount, currency, sender_account, receiver_account,
-         provider, payment_method, merchant_category,
-         is_vpn, is_proxy, is_fraud) = row
+# ── Load real annotated samples from database ─────────────────────────────────
+else:
+    print("==> Loading real annotated screenshots from database...")
 
-        tx = {
-            "amount": float(amount or 0),
-            "currency": currency or "ZMW",
-            "sender_account": sender_account or "",
-            "receiver_account": receiver_account or "",
-            "provider": (provider or "unknown").lower(),
-            "payment_method": payment_method or "mobile_money",
-            "merchant_category": merchant_category or "mobile_money_transfer",
-            "location_country": "ZM",
-            "location_city": "",
-            "is_vpn": bool(is_vpn),
-            "is_proxy": bool(is_proxy),
-        }
-        transactions.append(tx)
-        labels.append(1 if is_fraud else 0)
+    import psycopg2
 
-    print(f"  Loaded {len(ts_rows)} training_samples from UI uploads.")
-except Exception as e:
-    print(f"  Note: No training_samples found ({e})")
+    db_url = settings.DATABASE_SYNC_URL
+    try:
+        conn = psycopg2.connect(db_url)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT
+                amount, currency, sender_account, receiver_account,
+                provider, payment_method, merchant_category,
+                location_city, is_vpn, is_proxy, is_fraud
+            FROM screenshot_samples
+            WHERE status = 'annotated'
+              AND amount IS NOT NULL
+              AND sender_account IS NOT NULL
+              AND receiver_account IS NOT NULL
+              AND is_fraud IS NOT NULL
+            ORDER BY reviewed_at DESC
+            LIMIT 20000
+        """)
+        rows = cur.fetchall()
+        cur.close()
+        conn.close()
 
-# ── Validate we have enough data ───────────────────────────────────────────────
+        rows = rows[::-1]
+
+        for row in rows:
+            (amount, currency, sender_account, receiver_account,
+             provider, payment_method, merchant_category,
+             location_city, is_vpn, is_proxy, is_fraud) = row
+
+            tx = {
+                "amount": float(amount or 0),
+                "currency": currency or "ZMW",
+                "sender_account": sender_account or "",
+                "receiver_account": receiver_account or "",
+                "provider": (provider or "unknown").lower(),
+                "payment_method": payment_method or "mobile_money",
+                "merchant_category": merchant_category or "mobile_money_transfer",
+                "location_country": "ZM",
+                "location_city": location_city or "",
+                "is_vpn": bool(is_vpn),
+                "is_proxy": bool(is_proxy),
+            }
+            transactions.append(tx)
+            labels.append(1 if is_fraud else 0)
+
+        print(f"  Loaded {len(transactions)} annotated samples from database.")
+
+    except Exception as e:
+        print(f"  ERROR connecting to database: {e}")
+        sys.exit(1)
+
+# ── Also load from UI-uploaded training_samples (DB mode only) ────────────────
+if not args.csv:
+    try:
+        conn2 = psycopg2.connect(db_url)
+        cur2 = conn2.cursor()
+        cur2.execute("""
+            SELECT
+                amount, currency, sender_account, receiver_account,
+                provider, payment_method, merchant_category,
+                is_vpn, is_proxy, is_fraud
+            FROM training_samples
+            ORDER BY created_at DESC
+            LIMIT 50000
+        """)
+        ts_rows = cur2.fetchall()
+        cur2.close()
+        conn2.close()
+
+        ts_rows = ts_rows[::-1]
+        for row in ts_rows:
+            (amount, currency, sender_account, receiver_account,
+             provider, payment_method, merchant_category,
+             is_vpn, is_proxy, is_fraud) = row
+
+            tx = {
+                "amount": float(amount or 0),
+                "currency": currency or "ZMW",
+                "sender_account": sender_account or "",
+                "receiver_account": receiver_account or "",
+                "provider": (provider or "unknown").lower(),
+                "payment_method": payment_method or "mobile_money",
+                "merchant_category": merchant_category or "mobile_money_transfer",
+                "location_country": "ZM",
+                "location_city": "",
+                "is_vpn": bool(is_vpn),
+                "is_proxy": bool(is_proxy),
+            }
+            transactions.append(tx)
+            labels.append(1 if is_fraud else 0)
+
+        print(f"  Loaded {len(ts_rows)} training_samples from UI uploads.")
+    except Exception as e:
+        print(f"  Note: No training_samples found ({e})")
+
+# ── Validate we have enough data ──────────────────────────────────────────────
 n_total   = len(transactions)
 n_fraud   = sum(labels)
 n_legit   = n_total - n_fraud
 fraud_rate = n_fraud / n_total if n_total > 0 else 0.0
-training_mode = "real_data_only"
+training_mode = "csv_input" if args.csv else "real_data_only"
 
-if n_total < 100:
+if n_total < 100 and not args.csv:
     print(f"==> Only {n_total} real annotated samples (need 100). Generating synthetic bootstrap data...")
     from faker import Faker
     import random
@@ -195,7 +479,8 @@ if n_total < 100:
     n_fraud = sum(labels)
     n_legit = n_total - n_fraud
     fraud_rate = n_fraud / n_total
-    training_mode = "bootstrap_synthetic"
+    if not args.csv:
+        training_mode = "bootstrap_synthetic"
     print(f"  Generated {synthetic_count} synthetic samples ({int(synthetic_count * fraud_ratio)} fraud, {synthetic_count - int(synthetic_count * fraud_ratio)} legit).")
 
 if n_total < 2:
@@ -210,13 +495,13 @@ if n_fraud == 0:
 if n_legit == 0:
     print("  WARNING: No legitimate-labeled samples. Add some non-fraud screenshots.")
 
-# ── Compute and save historical stats ──────────────────────────────────────────
+# ── Compute and save historical stats ─────────────────────────────────────────
 print("==> Computing historical statistics from transactions...")
 historical_stats = compute_historical_stats(transactions)
 save_feature_stats(historical_stats)
 print(f"  Mean amount: {historical_stats['mean_amount']:.2f}, Std: {historical_stats['std_amount']:.2f}")
 
-# ── Feature extraction ─────────────────────────────────────────────────────────
+# ── Feature extraction ────────────────────────────────────────────────────────
 print("==> Extracting features...")
 feature_rows = [extract_features(tx, historical_stats) for tx in transactions]
 X = np.array(feature_rows, dtype=np.float32)
@@ -233,11 +518,10 @@ if n_fraud > 0 and n_legit > 0:
     print(f"  Metrics: precision={metrics['precision']:.3f} recall={metrics['recall']:.3f} "
           f"f1={metrics['f1']:.3f} auc={metrics['auc']:.3f}")
 else:
-    # Can't do binary classification without both classes - save a placeholder
     print("  Skipping classifier training (need both fraud and legit samples).")
     metrics = {"precision": 0, "recall": 0, "f1": 0, "auc": 0}
 
-# ── Train Isolation Forest anomaly detector ────────────────────────────────────
+# ── Train Isolation Forest anomaly detector ───────────────────────────────────
 print("==> Training Isolation Forest anomaly detector...")
 from app.ml.anomaly_detector import anomaly_detector
 anon_metrics = anomaly_detector.train(X)
@@ -248,7 +532,7 @@ print("==> Training behavioral model...")
 from app.ml.behavioral_model import behavioral_model
 behavioral_model.train(X)
 
-# ── Save models with timestamps ────────────────────────────────────────────────
+# ── Save models with timestamps ───────────────────────────────────────────────
 from datetime import datetime, timezone
 ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
@@ -260,7 +544,6 @@ NEW_CLASSIFIER_PATH = os.path.join(MODEL_DIR, NEW_CLASSIFIER_NAME)
 NEW_ANOMALY_PATH    = os.path.join(MODEL_DIR, NEW_ANOMALY_NAME)
 NEW_BEHAVIORAL_PATH = os.path.join(MODEL_DIR, NEW_BEHAVIORAL_NAME)
 
-# Use the specific paths for saving in the models themselves
 fraud_classifier.save(NEW_CLASSIFIER_PATH)
 anomaly_detector.save(NEW_ANOMALY_PATH)
 behavioral_model.save(NEW_BEHAVIORAL_PATH)
@@ -290,14 +573,14 @@ all_metrics = {
     "community_reports_used": 0,
 }
 
-# Keep track of history in a separate file or within metrics.json
 HISTORY_PATH = os.path.join(MODEL_DIR, "history.json")
 history = []
 if os.path.exists(HISTORY_PATH):
     try:
         with open(HISTORY_PATH) as f:
             history = json.load(f)
-    except: pass
+    except Exception:
+        pass
 
 history.insert(0, {
     "version": ts,
@@ -306,7 +589,6 @@ history.insert(0, {
     "accuracy": metrics.get("auc", 0),
     "manifest": all_metrics["manifest"]
 })
-# Keep only last 10 in history
 history = history[:10]
 
 with open(HISTORY_PATH, "w") as f:
@@ -316,7 +598,6 @@ with open(METRICS_PATH, "w") as f:
     json.dump(all_metrics, f, indent=2)
 
 # ── Cleanup old models ────────────────────────────────────────────────────────
-# Keep only files mentioned in history
 keep_files = set()
 for h in history:
     for f in h["manifest"].values():
@@ -332,11 +613,12 @@ for filename in os.listdir(MODEL_DIR):
     if filename not in keep_files and filename.endswith(".pkl"):
         try:
             os.remove(os.path.join(MODEL_DIR, filename))
-        except: pass
+        except Exception:
+            pass
 
 # Release lock
 fcntl.lockf(lock_file, fcntl.LOCK_UN)
 lock_file.close()
 
 print(f"==> Models trained and saved: {ts}")
-print(f"    Real samples used: {n_total} (Limit: 20000)")
+print(f"    Real samples used: {n_total}")
