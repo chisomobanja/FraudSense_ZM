@@ -251,6 +251,7 @@ export function Intelligence() {
                   >
                     <option value="phone_number">Phone Number</option>
                     <option value="website">Website</option>
+                    <option value="ip_address">IP Address</option>
                     <option value="social_media">Social Media</option>
                     <option value="email">Email</option>
                     <option value="crypto_wallet">Crypto Wallet</option>
