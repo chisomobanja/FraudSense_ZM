@@ -154,10 +154,14 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
+        from app.ml.drift_detector import drift_detector
+        from app.ml.ab_testing import ab_testing
         return {
             "status": "healthy",
             "version": settings.VERSION,
             "models_loaded": model_manager.loaded_at is not None,
+            "data_drift_ready": drift_detector.is_ready(),
+            "ab_testing_enabled": ab_testing.is_enabled(),
         }
 
     @app.exception_handler(Exception)

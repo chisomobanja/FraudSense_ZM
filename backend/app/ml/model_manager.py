@@ -10,6 +10,9 @@ from app.ml.enhanced_classifier import enhanced_classifier
 from app.ml.autoencoder_detector import autoencoder_detector
 from app.ml.advanced_graph_analyzer import advanced_graph_analyzer
 from app.ml.knowledge_graph import knowledge_graph
+from app.ml.drift_detector import drift_detector
+from app.ml.ab_testing import ab_testing
+from app.ml.model_versioning import rotate_snapshots
 import structlog
 
 logger = structlog.get_logger()
@@ -53,7 +56,6 @@ class ModelManager:
         return success
 
     def check_for_updates(self):
-        """Check if models on disk have been updated and reload if necessary."""
         if not os.path.exists(METRICS_PATH):
             return
 
@@ -65,6 +67,12 @@ class ModelManager:
                 if new_update_time and new_update_time != self.last_updated_on_disk:
                     logger.info("new_models_detected_on_disk", last_updated=new_update_time)
                     self.load_all()
+
+            drift_detector._load_baseline()
+            ab_testing._load_config()
+            result = ab_testing.evaluate_and_promote()
+            if result:
+                logger.info("ab_test_evaluation", result=result)
         except Exception as e:
             logger.error("check_for_updates_failed", error=str(e))
 
@@ -86,6 +94,7 @@ class ModelManager:
         return {
             "model_version": self.model_version,
             "loaded_at": self.loaded_at,
+            "version_tag": self.metrics.get("version_tag", "unknown"),
             "training_summary": {
                 "training_mode": self.metrics.get("training_mode", "real_data_only"),
                 "trained_on": self.metrics.get("trained_on", 0),
@@ -93,7 +102,6 @@ class ModelManager:
                 "real_fraud_count": self.metrics.get("real_fraud_count", 0),
                 "real_legit_count": self.metrics.get("real_legit_count", 0),
                 "fraud_rate": self.metrics.get("fraud_rate", 0),
-                # Legacy keys kept for compatibility
                 "community_samples": self.metrics.get("community_samples", 0),
                 "community_reports_used": self.metrics.get("community_reports_used", 0),
             },
@@ -135,6 +143,14 @@ class ModelManager:
                 "is_loaded": knowledge_graph.is_loaded,
                 "nodes": len(knowledge_graph.nodes),
                 "edges": len(knowledge_graph.edges),
+            },
+            "data_drift": {
+                "is_ready": drift_detector.is_ready(),
+                "latest_report": drift_detector.get_latest_report(),
+            },
+            "ab_testing": {
+                "is_enabled": ab_testing.is_enabled(),
+                "performance": ab_testing.get_performance_summary(),
             },
         }
 

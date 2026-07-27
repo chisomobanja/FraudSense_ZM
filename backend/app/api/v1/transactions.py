@@ -89,7 +89,8 @@ async def score_single_transaction(
 
     tx_data["_gap_flags"] = gap_flags
 
-    scoring = await score_transaction(tx_data)
+    ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
+    scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
 
     transaction = Transaction(
         **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},
@@ -205,7 +206,8 @@ async def batch_score(
 
         tx_data["_gap_flags"] = gap_flags
 
-        scoring = await score_transaction(tx_data)
+        ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
+        scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
 
         transaction = Transaction(
             **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},

@@ -183,9 +183,20 @@ FraudSense will build a structured fraud technique taxonomy modeled after MITRE 
 
 ---
 
+### Phase 9: Production ML Pipeline — MLOps Infrastructure ✅ DONE
+- [x] `backend/app/ml/drift_detector.py` — Data drift monitoring (feature distribution shift, PSI, fraud rate drift)
+- [x] `backend/app/ml/ab_testing.py` — A/B testing for model rollout (traffic splitting, auto-promote/rollback)
+- [x] `backend/app/ml/model_versioning.py` — Git LFS integration, version snapshots, rollback support
+- [x] `colab/FraudSense_Production_Training.ipynb` — End-to-end notebook: loads 4 Kaggle datasets, trains all 9 models, generates metrics + drift baseline + A/B config
+- [x] API endpoints: `GET /api/v1/models/drift/status`, `POST /api/v1/models/drift/check`, `GET /api/v1/models/ab-testing/status`, `POST /api/v1/models/ab-testing/set-challenger`, `POST /api/v1/models/ab-testing/evaluate`, `GET /api/v1/models/versions`
+- [x] Retrain pipeline now creates model snapshots before overwriting (`snapshot_current_models`)
+- [x] Health endpoint reports drift readiness and A/B testing status
+- [x] A/B testing integrated into scoring pipeline (transaction_id hash bucketing)
+- [x] Auto-promote/rollback runs on periodic model check (every 30s)
+
 ## Architecture
 
-`backend/app/ml/` — 5 engines, `backend/app/services/` — orchestration & case analysis, `frontend/` — React/TS dashboard. Full inventory in docs.
+`backend/app/ml/` — 9 engines + 4 gap detectors + drift/ab/versioning, `backend/app/services/` — orchestration & case analysis, `frontend/` — React/TS dashboard. Full inventory in docs.
 
 ### Notes
 - Case analysis already classifies patterns (case_analysis.py:17-28)

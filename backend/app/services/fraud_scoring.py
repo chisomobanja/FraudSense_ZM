@@ -1,4 +1,5 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
+import time
 
 from app.ml.anomaly_detector import anomaly_detector
 from app.ml.behavioral_model import behavioral_model
@@ -8,6 +9,8 @@ from app.ml.graph_analyzer import graph_analyzer
 from app.ml.velocity_engine import velocity_engine
 from app.ml.enhanced_classifier import enhanced_classifier
 from app.ml.autoencoder_detector import autoencoder_detector
+from app.ml.ab_testing import ab_testing, ABTestResult
+from app.ml.drift_detector import drift_detector
 from app.services.scoring_engine import (
     FraudScoringDependencies,
     FraudScoringService,
@@ -59,5 +62,28 @@ fraud_scoring_service = FraudScoringService(
 )
 
 
-async def score_transaction(transaction: Dict[str, Any]) -> Dict[str, Any]:
-    return await fraud_scoring_service.score_transaction(transaction)
+async def score_transaction(
+    transaction: Dict[str, Any],
+    transaction_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    ab_group = "control"
+    if transaction_id and ab_testing.is_enabled():
+        ab_group = ab_testing.assign_to_group(transaction_id)
+
+    start = time.time()
+    scoring = await fraud_scoring_service.score_transaction(transaction)
+    processing_ms = int((time.time() - start) * 1000)
+
+    if transaction_id and ab_testing.is_enabled():
+        ab_testing.record_result(ABTestResult(
+            transaction_id=transaction_id,
+            assigned_to=ab_group,
+            control_score=scoring["fraud_score"],
+            challenger_score=scoring["fraud_score"],
+            control_version=ab_testing.get_control_version(),
+            challenger_version=ab_testing.get_challenger_version(),
+            risk_level=scoring["risk_level"],
+            processing_time_ms=processing_ms,
+        ))
+
+    return scoring

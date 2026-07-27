@@ -38,7 +38,9 @@ It lists the main source files, what each file owns, and the key symbols extract
   `list_entities`, `get_entity`, `get_entity_network`, `get_entity_relationships`
 
 - [api/v1/models.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/api/v1/models.py)
-  `get_model_performance`, `_retrain_task`, `trigger_retrain`, `feature_importance`
+  `get_model_performance`, `_retrain_task`, `trigger_retrain`, `feature_importance`,
+  `get_drift_status`, `check_drift`, `get_ab_testing_status`, `set_ab_test_challenger`,
+  `evaluate_ab_test`, `list_model_versions`, `get_gitattributes`
 
 - [api/v1/community.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/api/v1/community.py)
   `_hash_key`, `_normalize_phone`, `_compute_confidence`, `_resolve_api_key`, `community_stats`, `list_reports`, `submit_report`, `upload_evidence`, `upvote_report`, `lookup_phone`, `moderation_stats`, `list_reports_for_moderation`, `review_report`, `create_api_key`, `my_key_usage`, `list_api_keys`, `update_api_key`
@@ -85,6 +87,15 @@ It lists the main source files, what each file owns, and the key symbols extract
 
 - [ml/model_manager.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/ml/model_manager.py)
   `ModelManager`
+
+- [ml/drift_detector.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/ml/drift_detector.py)
+  `DriftDetector`, `DriftResult` — data drift monitoring (PSI, feature distribution, fraud rate drift)
+
+- [ml/ab_testing.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/ml/ab_testing.py)
+  `ABTestingService`, `ABTestConfig`, `ABTestResult` — A/B model rollout with auto-promote/rollback
+
+- [ml/model_versioning.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/ml/model_versioning.py)
+  `snapshot_current_models`, `restore_from_snapshot`, `list_versions`, `get_version_tag`, `generate_gitattributes`
 
 ### ORM models
 

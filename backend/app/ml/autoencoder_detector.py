@@ -1,8 +1,10 @@
 import os
 import numpy as np
 import joblib
-from typing import Tuple, Dict, Any
+from typing import Dict, Any
 from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+from sklearn.pipeline import Pipeline
 from app.config import settings
 import structlog
 
@@ -10,6 +12,15 @@ logger = structlog.get_logger()
 
 MODEL_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "autoencoder.pkl")
 SCALER_PATH = os.path.join(os.environ.get("ML_MODELS_PATH", "/app/ml_models"), "autoencoder_scaler.pkl")
+
+
+class PCAReconstructor:
+    def __init__(self, pca: PCA, n_features: int):
+        self.pca = pca
+        self.n_features = n_features
+
+    def predict(self, X: np.ndarray, verbose: int = 0) -> np.ndarray:
+        return self.pca.inverse_transform(self.pca.transform(X))
 
 
 class AutoencoderDetector:
@@ -60,7 +71,7 @@ class AutoencoderDetector:
             autoencoder = keras.Model(input_layer, decoded)
             autoencoder.compile(optimizer=keras.optimizers.Adam(learning_rate=0.001), loss="mse")
 
-            history = autoencoder.fit(
+            autoencoder.fit(
                 X_scaled, X_scaled,
                 epochs=100,
                 batch_size=32,
@@ -74,7 +85,7 @@ class AutoencoderDetector:
             logger.warning("tensorflow not installed, using sklearn PCA-based reconstruction")
             self._train_sklearn(X_scaled)
 
-        reconstructions = self.model.predict(X_scaled, verbose=0) if hasattr(self.model, "predict") else X_scaled
+        reconstructions = self._reconstruct(X_scaled)
         mse = np.mean((X_scaled - reconstructions) ** 2, axis=1)
         self.threshold = float(np.percentile(mse, 95))
 
@@ -89,21 +100,14 @@ class AutoencoderDetector:
         }
 
     def _train_sklearn(self, X_scaled: np.ndarray):
-        from sklearn.decomposition import PCA
-        from sklearn.pipeline import Pipeline
-
         pca = PCA(n_components=min(8, self.input_dim))
-        self.model = Pipeline([
-            ("pca", pca),
-            ("inverse_pca", PCA(n_components=self.input_dim)),
-        ])
-        X_pca = pca.fit_transform(X_scaled)
-        self.model.named_steps["inverse_pca"].mean_ = np.zeros(self.input_dim)
-        self.model.named_steps["inverse_pca"].components_ = pca.components_.copy()
-        self.model.named_steps["inverse_pca"].components_ = pca.components_.T @ np.linalg.pinv(
-            pca.components_ @ pca.components_.T
-        ) @ pca.components_
-        self.model.fit(X_scaled, X_scaled)
+        pca.fit(X_scaled)
+        self.model = PCAReconstructor(pca, self.input_dim)
+
+    def _reconstruct(self, X_scaled: np.ndarray) -> np.ndarray:
+        if self.model is None:
+            return X_scaled
+        return self.model.predict(X_scaled)
 
     def predict(self, features: np.ndarray) -> float:
         if not self.is_loaded or self.model is None:
@@ -111,7 +115,7 @@ class AutoencoderDetector:
 
         try:
             scaled = self.scaler.transform(features.reshape(1, -1))
-            reconstructed = self.model.predict(scaled, verbose=0) if hasattr(self.model, "predict") else self.model.predict(scaled)
+            reconstructed = self.model.predict(scaled)
             mse = float(np.mean((scaled - reconstructed) ** 2))
             anomaly_score = float(np.clip(mse / (self.threshold * 2), 0.0, 1.0))
             return anomaly_score
@@ -124,7 +128,7 @@ class AutoencoderDetector:
             return 0.0
         try:
             scaled = self.scaler.transform(features.reshape(1, -1))
-            reconstructed = self.model.predict(scaled, verbose=0) if hasattr(self.model, "predict") else self.model.predict(scaled)
+            reconstructed = self.model.predict(scaled)
             return float(np.mean((scaled - reconstructed) ** 2))
         except Exception:
             return 0.0
