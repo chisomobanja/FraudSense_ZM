@@ -8,6 +8,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+class FloraEnrollmentAuditAction(str, PyEnum):
+    CREATED = "created"
+    REDEEMED = "redeemed"
+    REVOKED = "revoked"
+    EXPIRED = "expired"
+    REACTIVATED = "reactivated"
+
+
 class FloraDeploymentType(str, PyEnum):
     NORMAL = "normal"
     EXTENSION = "extension"
@@ -126,11 +134,17 @@ class FloraEnrollmentToken(Base):
         default=FloraEnrollmentStatus.ACTIVE,
     )
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    max_uses: Mapped[int] = mapped_column(Integer, default=1)
+    use_count: Mapped[int] = mapped_column(Integer, default=0)
+    revoked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     enrollment_metadata: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)
     redeemed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    audits: Mapped[list["FloraEnrollmentAudit"]] = relationship("FloraEnrollmentAudit", back_populates="enrollment_token")
 
 
 class FloraAgent(Base):
@@ -140,6 +154,10 @@ class FloraAgent(Base):
     tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     deployment_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_deployments.id"), nullable=True, index=True)
     agent_key: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    agent_secret_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    agent_auth_token: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True, index=True)
+    last_secret_rotated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     agent_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     status: Mapped[FloraAgentStatus] = mapped_column(
@@ -153,6 +171,7 @@ class FloraAgent(Base):
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     enrollment_token_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_enrollment_tokens.id"), nullable=True, index=True)
     enrolled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    disconnected_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -227,3 +246,20 @@ class FloraActionAudit(Base):
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
     details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
+
+
+class FloraEnrollmentAudit(Base):
+    __tablename__ = "flora_enrollment_audits"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    enrollment_token_id: Mapped[str] = mapped_column(String(36), ForeignKey("flora_enrollment_tokens.id", ondelete="CASCADE"), nullable=False, index=True)
+    action: Mapped[FloraEnrollmentAuditAction] = mapped_column(
+        Enum(FloraEnrollmentAuditAction, values_callable=lambda x: [e.value for e in x]),
+        nullable=False,
+    )
+    actor: Mapped[str] = mapped_column(String(100), nullable=False)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
+
+    enrollment_token: Mapped["FloraEnrollmentToken"] = relationship("FloraEnrollmentToken", back_populates="audits")

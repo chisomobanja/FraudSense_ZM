@@ -77,6 +77,10 @@ class FloraEnrollmentTokenRead(BaseModel):
     label: str
     status: str
     expires_at: Optional[datetime] = None
+    max_uses: int = 1
+    use_count: int = 0
+    revoked_reason: Optional[str] = None
+    created_by: Optional[str] = None
     enrollment_metadata: Optional[Dict[str, Any]] = None
     redeemed_at: Optional[datetime] = None
     revoked_at: Optional[datetime] = None
@@ -90,6 +94,7 @@ class FloraEnrollmentTokenCreate(BaseModel):
     tenant_id: Optional[str] = None
     deployment_id: Optional[str] = None
     label: str
+    max_uses: int = 1
     expires_at: Optional[datetime] = None
     metadata: Optional[Dict[str, Any]] = None
 
@@ -116,11 +121,40 @@ class FloraAgentRead(BaseModel):
     capabilities: Optional[List[str]] = None
     config: Optional[Dict[str, Any]] = None
     health_score: float
+    has_auth_token: bool = False
     last_heartbeat_at: Optional[datetime] = None
+    last_secret_rotated_at: Optional[datetime] = None
+    enrollment_token_id: Optional[str] = None
+    enrolled_at: Optional[datetime] = None
+    disconnected_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @classmethod
+    def from_orm_with_auth(cls, agent) -> "FloraAgentRead":
+        return cls(
+            id=agent.id,
+            tenant_id=agent.tenant_id,
+            deployment_id=agent.deployment_id,
+            agent_key=agent.agent_key,
+            name=agent.name,
+            agent_type=agent.agent_type,
+            status=agent.status.value if hasattr(agent.status, "value") else agent.status,
+            version=agent.version,
+            capabilities=agent.capabilities,
+            config=agent.config,
+            health_score=agent.health_score,
+            has_auth_token=agent.agent_auth_token is not None,
+            last_heartbeat_at=agent.last_heartbeat_at,
+            last_secret_rotated_at=agent.last_secret_rotated_at,
+            enrollment_token_id=agent.enrollment_token_id,
+            enrolled_at=agent.enrolled_at,
+            disconnected_at=agent.disconnected_at,
+            created_at=agent.created_at,
+            updated_at=agent.updated_at,
+        )
 
 
 class FloraAgentHeartbeatCreate(BaseModel):
@@ -209,6 +243,43 @@ class FloraAgentRegister(BaseModel):
 class FloraAgentRegisterResponse(BaseModel):
     id: str
     agent_key: str
+    agent_secret: Optional[str] = None
+    agent_auth_token: Optional[str] = None
     status: str
     message: str
     installer_hint: Optional[str] = None
+
+
+class FloraAgentAuthResponse(BaseModel):
+    agent_key: str
+    agent_auth_token: str
+    tenant_id: Optional[str] = None
+    status: str
+
+
+class FloraEnrollmentRevokeRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+class FloraEnrollmentAuditRead(BaseModel):
+    id: str
+    enrollment_token_id: str
+    action: str
+    actor: str
+    message: Optional[str] = None
+    details: Optional[Dict[str, Any]] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraAgentSecretRotateResponse(BaseModel):
+    agent_key: str
+    new_agent_secret: str
+    new_agent_auth_token: str
+    message: str
+
+
+class FloraAgentAuthRequest(BaseModel):
+    agent_key: str
+    agent_secret: str

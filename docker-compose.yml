@@ -73,7 +73,7 @@ services:
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY}
     volumes:
       - ./backend:/app
-      - ml_models:/app/ml_models
+      - ./trained_models:/app/ml_models
       - uploads:/app/uploads
       - db_backups:/app/backups
     healthcheck:

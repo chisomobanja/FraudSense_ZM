@@ -1,0 +1,11 @@
+{
+  "_comment": "Flora Agent configuration — auto-generated on install",
+  "agent_id": "",
+  "agent_key": "",
+  "agent_secret": "",
+  "agent_auth_token": "",
+  "api_base": "http://localhost:8001/api/v1",
+  "tenant_id": "",
+  "interval_seconds": 60,
+  "mode": "watch"
+}

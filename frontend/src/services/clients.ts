@@ -199,6 +199,13 @@ export function createFloraApi(api: AxiosInstance) {
     updatePolicy: (policyId: string, data: Record<string, unknown>) => api.patch(`/flora/policies/${policyId}`, data),
     addPolicyVersion: (policyId: string, data: Record<string, unknown>) =>
       api.post(`/flora/policies/${policyId}/versions`, data),
+    revokeEnrollment: (enrollmentId: string, data?: Record<string, unknown>) =>
+      api.post(`/flora/enrollments/${enrollmentId}/revoke`, data || {}),
+    getEnrollmentAudit: (enrollmentId: string) =>
+      api.get(`/flora/enrollments/${enrollmentId}/audit`),
+    agentAuth: (data: Record<string, unknown>) => api.post("/flora/agents/auth", data),
+    rotateAgentSecret: (data: Record<string, unknown>) => api.post("/flora/agents/rotate-secret", data),
+    disconnectAgent: (agentId: string) => api.post(`/flora/agents/${agentId}/disconnect`),
   };
 }
 

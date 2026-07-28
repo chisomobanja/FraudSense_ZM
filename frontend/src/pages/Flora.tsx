@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Activity, GitBranch, Radar, ShieldAlert, Sprout, UserCheck, Server, RefreshCw, Plus, KeyRound } from "lucide-react";
+import { Activity, GitBranch, Radar, ShieldAlert, Sprout, UserCheck, Server, RefreshCw, Plus, KeyRound, XCircle, RotateCcw, History } from "lucide-react";
 import { Header } from "../components/Layout/Header";
 import { PageLoader } from "../components/Common/Spinner";
 import { floraApi } from "../services/api";
-import { FloraAgentRegisterResponse, FloraDashboard, FloraEnrollmentToken } from "../types";
+import { FloraAgentRegisterResponse, FloraDashboard, FloraEnrollmentToken, FloraEnrollmentAudit } from "../types";
 
 const EMPTY_POLICY = {
   name: "",
@@ -24,6 +24,7 @@ const EMPTY_AGENT = {
 const EMPTY_ENROLLMENT = {
   label: "",
   deployment_id: "",
+  max_uses: "1",
   expires_at: "",
   metadata: '{"channel":"install"}',
 };
@@ -41,6 +42,9 @@ export function Flora() {
   const [enrollmentForm, setEnrollmentForm] = useState(EMPTY_ENROLLMENT);
   const [enrollmentMsg, setEnrollmentMsg] = useState("");
   const [enrollments, setEnrollments] = useState<FloraEnrollmentToken[]>([]);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [auditTrails, setAuditTrails] = useState<Record<string, FloraEnrollmentAudit[]>>({});
+  const [expandedAudit, setExpandedAudit] = useState<string | null>(null);
 
   async function fetchData(silent = false) {
     if (!silent) setLoading(true);
@@ -92,8 +96,8 @@ export function Flora() {
         capabilities: JSON.parse(agentForm.capabilities),
         config: JSON.parse(agentForm.config),
       });
-      const payload = res.data as FloraAgentRegisterResponse;
-      setAgentMsg(`Agent registered: ${payload.agent_key}`);
+      const p = res.data as FloraAgentRegisterResponse;
+      setAgentMsg(`Agent registered. Key: ${p.agent_key} | Secret: ${p.agent_secret || "N/A"}`);
       setAgentForm(EMPTY_AGENT);
       await refresh();
     } catch (err) {
@@ -106,6 +110,7 @@ export function Flora() {
       await floraApi.createEnrollment({
         label: enrollmentForm.label,
         deployment_id: enrollmentForm.deployment_id || undefined,
+        max_uses: parseInt(enrollmentForm.max_uses) || 1,
         expires_at: enrollmentForm.expires_at || undefined,
         metadata: JSON.parse(enrollmentForm.metadata),
       });
@@ -114,6 +119,33 @@ export function Flora() {
       await refresh();
     } catch (err) {
       setEnrollmentMsg("Enrollment token creation failed.");
+    }
+  }
+
+  async function revokeEnrollment(id: string) {
+    setRevokingId(id);
+    try {
+      await floraApi.revokeEnrollment(id, { reason: "Revoked from UI" });
+      setEnrollmentMsg("Enrollment token revoked.");
+      await refresh();
+    } catch (err) {
+      setEnrollmentMsg("Revocation failed.");
+    } finally {
+      setRevokingId(null);
+    }
+  }
+
+  async function toggleAudit(enrollmentId: string) {
+    if (expandedAudit === enrollmentId) {
+      setExpandedAudit(null);
+      return;
+    }
+    try {
+      const res = await floraApi.getEnrollmentAudit(enrollmentId);
+      setAuditTrails((p) => ({ ...p, [enrollmentId]: res.data }));
+      setExpandedAudit(enrollmentId);
+    } catch (err) {
+      setEnrollmentMsg("Failed to load audit trail.");
     }
   }
 
@@ -137,7 +169,7 @@ export function Flora() {
     <div className="fade-in pb-10">
       <Header
         title="Flora"
-        subtitle="FraudSense control plane for deployments, policies, agents, and actions"
+        subtitle="FraudSense control plane — tenant-scoped deployments, policies, agents, and actions"
         action={
           <button
             onClick={refresh}
@@ -153,12 +185,13 @@ export function Flora() {
       ) : (
         <div className="px-6 py-6 space-y-6">
           {error && <div className="border border-fraud text-fraud px-4 py-3 text-sm">{error}</div>}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
             {[
               { label: "Deployments", value: data?.counters.deployments ?? 0, icon: Server },
               { label: "Agents", value: data?.counters.agents ?? 0, icon: Radar },
               { label: "Online", value: data?.counters.online_agents ?? 0, icon: UserCheck },
               { label: "Signals 24h", value: data?.counters.signals_24h ?? 0, icon: Activity },
+              { label: "Actions 24h", value: data?.counters.actions_24h ?? 0, icon: ShieldAlert },
             ].map((card) => (
               <div key={card.label} className="border border-border bg-surface p-4">
                 <div className="flex items-center justify-between">
@@ -180,7 +213,7 @@ export function Flora() {
               </div>
               <p className={`font-display text-2xl ${statusColor}`}>{data?.status || "unknown"}</p>
               <p className="text-sm text-text-secondary mt-2">
-                Flora is the manager layer that routes policy and actions across normal, extension, API, embedded, and agent deployment methods.
+                Tenant-scoped control plane that routes policy and actions across deployment methods.
               </p>
               <div className="mt-4 space-y-2 text-sm">
                 {data?.deployments.map((deployment) => (
@@ -200,6 +233,7 @@ export function Flora() {
               <div className="space-y-3">
                 <input className="w-full border border-border bg-transparent px-3 py-2 text-sm" placeholder="Installer label" value={enrollmentForm.label} onChange={(e) => setEnrollmentForm((p) => ({ ...p, label: e.target.value }))} />
                 <input className="w-full border border-border bg-transparent px-3 py-2 text-sm" placeholder="Deployment ID optional" value={enrollmentForm.deployment_id} onChange={(e) => setEnrollmentForm((p) => ({ ...p, deployment_id: e.target.value }))} />
+                <input className="w-full border border-border bg-transparent px-3 py-2 text-sm" placeholder="Max uses (default 1)" type="number" min="1" value={enrollmentForm.max_uses} onChange={(e) => setEnrollmentForm((p) => ({ ...p, max_uses: e.target.value }))} />
                 <input className="w-full border border-border bg-transparent px-3 py-2 text-sm" placeholder="Expires at ISO optional" value={enrollmentForm.expires_at} onChange={(e) => setEnrollmentForm((p) => ({ ...p, expires_at: e.target.value }))} />
                 <textarea className="w-full border border-border bg-transparent px-3 py-2 text-xs font-mono min-h-[72px]" placeholder="Metadata JSON" value={enrollmentForm.metadata} onChange={(e) => setEnrollmentForm((p) => ({ ...p, metadata: e.target.value }))} />
                 <button onClick={createEnrollment} className="inline-flex items-center gap-2 border border-border px-3 py-2 text-xs uppercase tracking-[0.2em] hover:bg-elevated">
@@ -259,13 +293,51 @@ export function Flora() {
                       <p className="text-sm font-semibold text-text-primary">{enrollment.label}</p>
                       <p className="text-[10px] text-text-muted mt-1 break-all">{enrollment.token}</p>
                     </div>
-                    <span className="text-[10px] uppercase tracking-[0.2em] text-safe">{enrollment.status}</span>
+                    <span className={`text-[10px] uppercase tracking-[0.2em] ${
+                      enrollment.status === "active" ? "text-safe" : enrollment.status === "expired" ? "text-warning" : "text-fraud"
+                    }`}>{enrollment.status}</span>
                   </div>
                   <div className="mt-3 text-xs text-text-secondary space-y-1">
                     <p>Tenant: {enrollment.tenant_id ?? "global"}</p>
                     <p>Deployment: {enrollment.deployment_id ?? "default"}</p>
+                    <p>Uses: {enrollment.use_count}/{enrollment.max_uses}</p>
                     <p>Redeemed: {enrollment.redeemed_at ? "yes" : "no"}</p>
+                    {enrollment.revoked_reason && <p>Reason: {enrollment.revoked_reason}</p>}
+                    {enrollment.created_by && <p>Created by: {enrollment.created_by}</p>}
                   </div>
+                  <div className="flex gap-2 mt-2">
+                    {enrollment.status === "active" && (
+                      <button
+                        onClick={() => revokeEnrollment(enrollment.id)}
+                        disabled={revokingId === enrollment.id}
+                        className="inline-flex items-center gap-1 border border-fraud text-fraud px-2 py-1 text-[10px] uppercase tracking-[0.2em] hover:bg-fraud/10"
+                      >
+                        <XCircle size={12} />
+                        {revokingId === enrollment.id ? "Revoking..." : "Revoke"}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => toggleAudit(enrollment.id)}
+                      className="inline-flex items-center gap-1 border border-border px-2 py-1 text-[10px] uppercase tracking-[0.2em] hover:bg-elevated"
+                    >
+                      <History size={12} />
+                      Audit
+                    </button>
+                  </div>
+                  {expandedAudit === enrollment.id && (
+                    <div className="mt-2 border-t border-border pt-2 space-y-1">
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-text-muted">Audit Trail</p>
+                      {(auditTrails[enrollment.id] || []).map((entry) => (
+                        <div key={entry.id} className="text-xs text-text-secondary border border-border px-2 py-1">
+                          <span className="text-safe">{entry.action}</span> by {entry.actor}
+                          {entry.message && <span> — {entry.message}</span>}
+                        </div>
+                      ))}
+                      {!(auditTrails[enrollment.id] || []).length && (
+                        <p className="text-xs text-text-muted">No audit entries.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -281,6 +353,9 @@ export function Flora() {
                       <p className="text-sm text-text-primary font-semibold">{agent.name}</p>
                       <p className="text-xs text-text-secondary">{agent.agent_type}</p>
                       <p className="text-[10px] text-text-muted mt-1">{agent.agent_key}</p>
+                      {agent.has_auth_token && (
+                        <p className="text-[10px] text-safe mt-1">Auth configured</p>
+                      )}
                     </div>
                     <div className="text-right space-y-1">
                       <p className="text-xs uppercase tracking-[0.2em] text-text-muted">{agent.status}</p>

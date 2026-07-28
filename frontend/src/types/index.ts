@@ -163,6 +163,10 @@ export interface FloraEnrollmentToken {
   label: string;
   status: FloraEnrollmentStatus;
   expires_at?: string | null;
+  max_uses: number;
+  use_count: number;
+  revoked_reason?: string | null;
+  created_by?: string | null;
   metadata?: Record<string, unknown> | null;
   redeemed_at?: string | null;
   revoked_at?: string | null;
@@ -182,9 +186,12 @@ export interface FloraAgent {
   capabilities?: string[] | null;
   config?: Record<string, unknown> | null;
   health_score: number;
+  has_auth_token: boolean;
   last_heartbeat_at?: string | null;
+  last_secret_rotated_at?: string | null;
   enrollment_token_id?: string | null;
   enrolled_at?: string | null;
+  disconnected_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -241,9 +248,21 @@ export interface FloraDashboard {
 export interface FloraAgentRegisterResponse {
   id: string;
   agent_key: string;
+  agent_secret?: string | null;
+  agent_auth_token?: string | null;
   status: FloraAgentStatus;
   message: string;
   installer_hint?: string | null;
+}
+
+export interface FloraEnrollmentAudit {
+  id: string;
+  enrollment_token_id: string;
+  action: string;
+  actor: string;
+  message?: string | null;
+  details?: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export interface FraudTrendPoint {

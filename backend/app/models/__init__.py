@@ -17,6 +17,8 @@ from app.models.flora import (
     FloraDeploymentType,
     FloraEnrollmentStatus,
     FloraEnrollmentToken,
+    FloraEnrollmentAudit,
+    FloraEnrollmentAuditAction,
     FloraAgent,
     FloraAgentStatus,
     FloraAgentHeartbeat,

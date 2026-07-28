@@ -6,6 +6,8 @@ from typing import Any, Dict, Optional
 import structlog
 from sqlalchemy import select, desc, func
 
+from sqlalchemy.orm import selectinload
+
 from app.database import AsyncSessionLocal
 from app.models.alert import Alert, AlertStatus, AlertType
 from app.models.case import Case, CasePriority, CaseStatus
@@ -62,20 +64,42 @@ class FloraRuntime:
     async def publish(self, event: Dict[str, Any]) -> None:
         await self._queue.put(event)
 
-    async def snapshot(self) -> Dict[str, Any]:
-        async with AsyncSessionLocal() as db:
-            deployments = (await db.execute(select(FloraDeployment).order_by(FloraDeployment.created_at.desc()).limit(20))).scalars().all()
-            agents = (await db.execute(select(FloraAgent).order_by(FloraAgent.created_at.desc()).limit(20))).scalars().all()
-            policies = (await db.execute(select(FloraPolicy).order_by(FloraPolicy.created_at.desc()).limit(20))).scalars().all()
-            recent_signals = (await db.execute(select(FloraSignal).order_by(FloraSignal.created_at.desc()).limit(20))).scalars().all()
-            recent_actions = (await db.execute(select(FloraAction).order_by(FloraAction.created_at.desc()).limit(20))).scalars().all()
-            recent_audits = (await db.execute(select(FloraActionAudit).order_by(FloraActionAudit.created_at.desc()).limit(20))).scalars().all()
+    async def snapshot(self, tenant_id: str | None = None, db=None) -> Dict[str, Any]:
+        if db is None:
+            async with AsyncSessionLocal() as session:
+                return await self._snapshot_inner(session, tenant_id)
+        return await self._snapshot_inner(db, tenant_id)
+
+    async def _snapshot_inner(self, db, tenant_id: str | None = None) -> Dict[str, Any]:
+            def _maybe_tenant(query, model):
+                if tenant_id and hasattr(model, "tenant_id"):
+                    return query.where(model.tenant_id == tenant_id)
+                return query
+
+            deployments = (await db.execute(_maybe_tenant(
+                select(FloraDeployment).order_by(FloraDeployment.created_at.desc()).limit(20), FloraDeployment
+            ))).scalars().all()
+            agents = (await db.execute(_maybe_tenant(
+                select(FloraAgent).order_by(FloraAgent.created_at.desc()).limit(20), FloraAgent
+            ))).scalars().all()
+            policies = (await db.execute(_maybe_tenant(
+                select(FloraPolicy).options(selectinload(FloraPolicy.versions)).order_by(FloraPolicy.created_at.desc()).limit(20), FloraPolicy
+            ))).scalars().all()
+            recent_signals = (await db.execute(_maybe_tenant(
+                select(FloraSignal).order_by(FloraSignal.created_at.desc()).limit(20), FloraSignal
+            ))).scalars().all()
+            recent_actions = (await db.execute(_maybe_tenant(
+                select(FloraAction).order_by(FloraAction.created_at.desc()).limit(20), FloraAction
+            ))).scalars().all()
+            recent_audits = (await db.execute(
+                select(FloraActionAudit).order_by(FloraActionAudit.created_at.desc()).limit(20)
+            )).scalars().all()
             counters = {
                 "deployments": len(deployments),
                 "agents": len(agents),
                 "online_agents": sum(1 for a in agents if a.status == FloraAgentStatus.ONLINE),
-                "signals_24h": await self._count_since(db, FloraSignal, 24),
-                "actions_24h": await self._count_since(db, FloraAction, 24),
+                "signals_24h": await self._count_since(db, FloraSignal, 24, tenant_id=tenant_id),
+                "actions_24h": await self._count_since(db, FloraAction, 24, tenant_id=tenant_id),
             }
             return {
                 "status": self._last_status,
@@ -265,9 +289,12 @@ class FloraRuntime:
 
         self._last_status = "healthy"
 
-    async def _count_since(self, db, model, hours: int) -> int:
+    async def _count_since(self, db, model, hours: int, tenant_id: str | None = None) -> int:
         since = datetime.now(timezone.utc) - timedelta(hours=hours)
-        result = await db.execute(select(func.count()).select_from(model).where(model.created_at >= since))
+        query = select(func.count()).select_from(model).where(model.created_at >= since)
+        if tenant_id and hasattr(model, "tenant_id"):
+            query = query.where(model.tenant_id == tenant_id)
+        result = await db.execute(query)
         return int(result.scalar_one() or 0)
 
 
