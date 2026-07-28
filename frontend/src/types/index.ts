@@ -178,6 +178,7 @@ export interface FloraAgent {
   id: string;
   tenant_id?: string | null;
   deployment_id?: string | null;
+  device_id?: string | null;
   agent_key: string;
   name: string;
   agent_type: string;
@@ -238,6 +239,8 @@ export interface FloraDashboard {
   status: string;
   deployments: FloraDeployment[];
   agents: FloraAgent[];
+  devices: FloraDevice[];
+  groups: FloraGroup[];
   policies: FloraPolicy[];
   recent_signals: FloraSignal[];
   recent_actions: FloraAction[];
@@ -263,6 +266,46 @@ export interface FloraEnrollmentAudit {
   message?: string | null;
   details?: Record<string, unknown> | null;
   created_at: string;
+}
+
+export type FloraDeviceType = "desktop" | "mobile" | "server" | "edge" | "pos" | "atm";
+
+export interface FloraDevice {
+  id: string;
+  tenant_id?: string | null;
+  device_name: string;
+  device_type: FloraDeviceType;
+  os?: string | null;
+  os_version?: string | null;
+  hardware_info?: Record<string, unknown> | null;
+  ip_address?: string | null;
+  last_location?: string | null;
+  public_key?: string | null;
+  is_active: boolean;
+  registered_at: string;
+  last_seen_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloraGroup {
+  id: string;
+  tenant_id?: string | null;
+  name: string;
+  description?: string | null;
+  policy_id?: string | null;
+  is_active: boolean;
+  member_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloraGroupMember {
+  id: string;
+  group_id: string;
+  agent_id?: string | null;
+  device_id?: string | null;
+  added_at: string;
 }
 
 export interface FraudTrendPoint {

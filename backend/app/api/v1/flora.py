@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,10 +18,15 @@ from app.models.flora import (
     FloraAgentHeartbeat,
     FloraAgentStatus,
     FloraDeployment,
+    FloraDeploymentStatus,
+    FloraDevice,
+    FloraDeviceType,
     FloraEnrollmentAudit,
     FloraEnrollmentAuditAction,
     FloraEnrollmentStatus,
     FloraEnrollmentToken,
+    FloraGroup,
+    FloraGroupMember,
     FloraPolicy,
     FloraPolicyVersion,
     FloraSignal,
@@ -52,6 +57,16 @@ from app.schemas.flora import (
     FloraAgentAuthRequest,
     FloraAgentAuthResponse,
     FloraAgentSecretRotateResponse,
+    FloraDeviceRead,
+    FloraDeviceCreate,
+    FloraDeviceUpdate,
+    FloraDeviceHeartbeatRead,
+    FloraGroupRead,
+    FloraGroupCreate,
+    FloraGroupUpdate,
+    FloraGroupMemberRead,
+    FloraGroupMemberCreate,
+    FloraGroupPolicyAssign,
 )
 from app.flora.runtime import flora_runtime
 
@@ -131,8 +146,24 @@ async def list_enrollments(current_user: User = Depends(require_admin()), db: As
 
 
 @router.get("/agents", response_model=list[FloraAgentRead])
-async def list_agents(current_user: User = Depends(require_admin()), db: AsyncSession = Depends(get_db)):
+async def list_agents(
+    group_id: str | None = None,
+    device_id: str | None = None,
+    device_type: str | None = None,
+    status: str | None = None,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
     query = _apply_tenant_filter(select(FloraAgent).order_by(FloraAgent.created_at.desc()), FloraAgent, current_user)
+    if group_id:
+        subq = select(FloraGroupMember.agent_id).where(FloraGroupMember.group_id == group_id, FloraGroupMember.agent_id.isnot(None))
+        query = query.where(FloraAgent.id.in_(subq))
+    if device_id:
+        query = query.where(FloraAgent.device_id == device_id)
+    if device_type:
+        query = query.join(FloraDevice).where(FloraDevice.device_type == device_type)
+    if status:
+        query = query.where(FloraAgent.status == status)
     result = await db.execute(query)
     return [FloraAgentRead.from_orm_with_auth(row) for row in result.scalars().all()]
 
@@ -629,3 +660,326 @@ async def ingest_transaction_signal(
         "risk_score": tx.fraud_score or 0.0,
     })
     return {"status": "queued", "transaction_id": tx.id}
+
+
+# ── Device endpoints ──────────────────────────────────────────────────────
+
+
+@router.get("/devices", response_model=list[FloraDeviceRead])
+async def list_devices(
+    group_id: str | None = None,
+    device_type: str | None = None,
+    status: str | None = None,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    query = _apply_tenant_filter(select(FloraDevice).order_by(FloraDevice.created_at.desc()), FloraDevice, current_user)
+    if group_id:
+        subq = select(FloraGroupMember.device_id).where(FloraGroupMember.group_id == group_id, FloraGroupMember.device_id.isnot(None))
+        query = query.where(FloraDevice.id.in_(subq))
+    if device_type:
+        query = query.where(FloraDevice.device_type == device_type)
+    if status == "online":
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+        query = query.where(FloraDevice.last_seen_at >= cutoff)
+    elif status == "offline":
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+        query = query.where((FloraDevice.last_seen_at < cutoff) | (FloraDevice.last_seen_at.is_(None)))
+    result = await db.execute(query)
+    return [FloraDeviceRead.model_validate(row) for row in result.scalars().all()]
+
+
+@router.get("/devices/{device_id}", response_model=FloraDeviceRead)
+async def get_device(
+    device_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraDevice).where(FloraDevice.id == device_id))
+    device = await _enforce_tenant(result, current_user, "Device")
+    return FloraDeviceRead.model_validate(device)
+
+
+@router.post("/devices", response_model=FloraDeviceRead, status_code=status.HTTP_201_CREATED)
+async def create_device(
+    payload: FloraDeviceCreate,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    device = FloraDevice(
+        tenant_id=current_user.tenant_id,
+        device_name=payload.device_name,
+        device_type=payload.device_type,
+        os=payload.os,
+        os_version=payload.os_version,
+        hardware_info=payload.hardware_info,
+        ip_address=payload.ip_address,
+        last_location=payload.last_location,
+        public_key=payload.public_key,
+        registered_at=datetime.now(timezone.utc),
+        last_seen_at=datetime.now(timezone.utc),
+    )
+    db.add(device)
+    await db.commit()
+    await db.refresh(device)
+    return FloraDeviceRead.model_validate(device)
+
+
+@router.patch("/devices/{device_id}", response_model=FloraDeviceRead)
+async def update_device(
+    device_id: str,
+    payload: FloraDeviceUpdate,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraDevice).where(FloraDevice.id == device_id))
+    device = await _enforce_tenant(result, current_user, "Device")
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(device, field, value)
+    await db.commit()
+    await db.refresh(device)
+    return FloraDeviceRead.model_validate(device)
+
+
+@router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_device(
+    device_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraDevice).where(FloraDevice.id == device_id))
+    device = await _enforce_tenant(result, current_user, "Device")
+    device.is_active = False
+    await db.commit()
+
+
+@router.get("/devices/{device_id}/heartbeats", response_model=list[FloraDeviceHeartbeatRead])
+async def get_device_heartbeats(
+    device_id: str,
+    limit: int = 50,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraDevice).where(FloraDevice.id == device_id))
+    await _enforce_tenant(result, current_user, "Device")
+    agents = (await db.execute(
+        select(FloraAgentHeartbeat).join(FloraAgent).where(
+            FloraAgent.device_id == device_id
+        ).order_by(FloraAgentHeartbeat.observed_at.desc()).limit(limit)
+    )).scalars().all()
+    return [FloraDeviceHeartbeatRead.model_validate(hb) for hb in agents]
+
+
+@router.post("/devices/{device_id}/assign-policy")
+async def assign_device_policy(
+    device_id: str,
+    payload: FloraGroupPolicyAssign,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    groups = (await db.execute(
+        select(FloraGroup).join(FloraGroupMember).where(
+            FloraGroupMember.device_id == device_id,
+        )
+    )).scalars().all()
+    if groups:
+        groups[0].policy_id = payload.policy_id
+        await db.commit()
+        return {"status": "assigned", "group_id": groups[0].id, "policy_id": payload.policy_id}
+    return {"status": "no_group", "message": "Device not in any group. Add it to a group first."}
+
+
+# ── Group endpoints ───────────────────────────────────────────────────────
+
+
+@router.get("/groups", response_model=list[FloraGroupRead])
+async def list_groups(
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    query = _apply_tenant_filter(select(FloraGroup).order_by(FloraGroup.created_at.desc()), FloraGroup, current_user)
+    result = await db.execute(query)
+    groups = result.scalars().all()
+    output = []
+    for g in groups:
+        member_count = await flora_runtime.count_group_members(db, g.id)
+        output.append(FloraGroupRead(
+            id=g.id,
+            tenant_id=g.tenant_id,
+            name=g.name,
+            description=g.description,
+            policy_id=g.policy_id,
+            is_active=g.is_active,
+            member_count=member_count,
+            created_at=g.created_at,
+            updated_at=g.updated_at,
+        ))
+    return output
+
+
+@router.get("/groups/{group_id}", response_model=FloraGroupRead)
+async def get_group(
+    group_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    group = await _enforce_tenant(result, current_user, "Group")
+    member_count = await flora_runtime.count_group_members(db, group.id)
+    return FloraGroupRead(
+        id=group.id,
+        tenant_id=group.tenant_id,
+        name=group.name,
+        description=group.description,
+        policy_id=group.policy_id,
+        is_active=group.is_active,
+        member_count=member_count,
+        created_at=group.created_at,
+        updated_at=group.updated_at,
+    )
+
+
+@router.post("/groups", response_model=FloraGroupRead, status_code=status.HTTP_201_CREATED)
+async def create_group(
+    payload: FloraGroupCreate,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    group = FloraGroup(
+        tenant_id=current_user.tenant_id,
+        name=payload.name,
+        description=payload.description,
+    )
+    db.add(group)
+    await db.commit()
+    await db.refresh(group)
+    return FloraGroupRead(
+        id=group.id,
+        tenant_id=group.tenant_id,
+        name=group.name,
+        description=group.description,
+        policy_id=group.policy_id,
+        is_active=group.is_active,
+        member_count=0,
+        created_at=group.created_at,
+        updated_at=group.updated_at,
+    )
+
+
+@router.patch("/groups/{group_id}", response_model=FloraGroupRead)
+async def update_group(
+    group_id: str,
+    payload: FloraGroupUpdate,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    group = await _enforce_tenant(result, current_user, "Group")
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(group, field, value)
+    await db.commit()
+    await db.refresh(group)
+    member_count = await flora_runtime.count_group_members(db, group.id)
+    return FloraGroupRead(
+        id=group.id,
+        tenant_id=group.tenant_id,
+        name=group.name,
+        description=group.description,
+        policy_id=group.policy_id,
+        is_active=group.is_active,
+        member_count=member_count,
+        created_at=group.created_at,
+        updated_at=group.updated_at,
+    )
+
+
+@router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_group(
+    group_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    group = await _enforce_tenant(result, current_user, "Group")
+    await db.delete(group)
+    await db.commit()
+
+
+@router.get("/groups/{group_id}/members", response_model=list[FloraGroupMemberRead])
+async def list_group_members(
+    group_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    await _enforce_tenant(result, current_user, "Group")
+    members = (await db.execute(
+        select(FloraGroupMember).where(FloraGroupMember.group_id == group_id).order_by(FloraGroupMember.added_at.desc())
+    )).scalars().all()
+    return [FloraGroupMemberRead.model_validate(m) for m in members]
+
+
+@router.post("/groups/{group_id}/members", response_model=FloraGroupMemberRead, status_code=status.HTTP_201_CREATED)
+async def add_group_member(
+    group_id: str,
+    payload: FloraGroupMemberCreate,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    if not payload.agent_id and not payload.device_id:
+        raise HTTPException(status_code=400, detail="Provide agent_id or device_id")
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    await _enforce_tenant(result, current_user, "Group")
+    member = FloraGroupMember(
+        group_id=group_id,
+        agent_id=payload.agent_id,
+        device_id=payload.device_id,
+    )
+    db.add(member)
+    await db.commit()
+    await db.refresh(member)
+    return FloraGroupMemberRead.model_validate(member)
+
+
+@router.delete("/groups/{group_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_group_member(
+    group_id: str,
+    member_id: str,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    await _enforce_tenant(result, current_user, "Group")
+    member = await db.get(FloraGroupMember, member_id)
+    if not member or member.group_id != group_id:
+        raise HTTPException(status_code=404, detail="Member not found")
+    await db.delete(member)
+    await db.commit()
+
+
+@router.patch("/groups/{group_id}/policy", response_model=FloraGroupRead)
+async def assign_group_policy(
+    group_id: str,
+    payload: FloraGroupPolicyAssign,
+    current_user: User = Depends(require_admin()),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(FloraGroup).where(FloraGroup.id == group_id))
+    group = await _enforce_tenant(result, current_user, "Group")
+    group.policy_id = payload.policy_id
+    await db.commit()
+    await db.refresh(group)
+    member_count = await flora_runtime.count_group_members(db, group.id)
+    return FloraGroupRead(
+        id=group.id,
+        tenant_id=group.tenant_id,
+        name=group.name,
+        description=group.description,
+        policy_id=group.policy_id,
+        is_active=group.is_active,
+        member_count=member_count,
+        created_at=group.created_at,
+        updated_at=group.updated_at,
+    )

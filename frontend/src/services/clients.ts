@@ -206,6 +206,24 @@ export function createFloraApi(api: AxiosInstance) {
     agentAuth: (data: Record<string, unknown>) => api.post("/flora/agents/auth", data),
     rotateAgentSecret: (data: Record<string, unknown>) => api.post("/flora/agents/rotate-secret", data),
     disconnectAgent: (agentId: string) => api.post(`/flora/agents/${agentId}/disconnect`),
+    // Device endpoints
+    listDevices: (params?: Record<string, string>) => api.get("/flora/devices", { params }),
+    getDevice: (id: string) => api.get(`/flora/devices/${id}`),
+    createDevice: (data: Record<string, unknown>) => api.post("/flora/devices", data),
+    updateDevice: (id: string, data: Record<string, unknown>) => api.patch(`/flora/devices/${id}`, data),
+    deleteDevice: (id: string) => api.delete(`/flora/devices/${id}`),
+    getDeviceHeartbeats: (id: string, limit?: number) => api.get(`/flora/devices/${id}/heartbeats`, { params: { limit } }),
+    assignDevicePolicy: (id: string, policy_id: string) => api.post(`/flora/devices/${id}/assign-policy`, { policy_id }),
+    // Group endpoints
+    listGroups: () => api.get("/flora/groups"),
+    getGroup: (id: string) => api.get(`/flora/groups/${id}`),
+    createGroup: (data: Record<string, unknown>) => api.post("/flora/groups", data),
+    updateGroup: (id: string, data: Record<string, unknown>) => api.patch(`/flora/groups/${id}`, data),
+    deleteGroup: (id: string) => api.delete(`/flora/groups/${id}`),
+    listGroupMembers: (groupId: string) => api.get(`/flora/groups/${groupId}/members`),
+    addGroupMember: (groupId: string, data: Record<string, unknown>) => api.post(`/flora/groups/${groupId}/members`, data),
+    removeGroupMember: (groupId: string, memberId: string) => api.delete(`/flora/groups/${groupId}/members/${memberId}`),
+    assignGroupPolicy: (groupId: string, policy_id: string) => api.patch(`/flora/groups/${groupId}/policy`, { policy_id }),
   };
 }
 

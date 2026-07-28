@@ -113,6 +113,7 @@ class FloraAgentRead(BaseModel):
     id: str
     tenant_id: Optional[str] = None
     deployment_id: Optional[str] = None
+    device_id: Optional[str] = None
     agent_key: str
     name: str
     agent_type: str
@@ -138,6 +139,7 @@ class FloraAgentRead(BaseModel):
             id=agent.id,
             tenant_id=agent.tenant_id,
             deployment_id=agent.deployment_id,
+            device_id=agent.device_id,
             agent_key=agent.agent_key,
             name=agent.name,
             agent_type=agent.agent_type,
@@ -222,6 +224,8 @@ class FloraDashboard(BaseModel):
     status: str
     deployments: List[FloraDeploymentRead]
     agents: List[FloraAgentRead]
+    devices: List["FloraDeviceRead"] = Field(default_factory=list)
+    groups: List["FloraGroupRead"] = Field(default_factory=list)
     policies: List[FloraPolicyRead]
     recent_signals: List[FloraSignalRead]
     recent_actions: List[FloraActionRead]
@@ -283,3 +287,100 @@ class FloraAgentSecretRotateResponse(BaseModel):
 class FloraAgentAuthRequest(BaseModel):
     agent_key: str
     agent_secret: str
+
+
+class FloraDeviceRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    device_name: str
+    device_type: str
+    os: Optional[str] = None
+    os_version: Optional[str] = None
+    hardware_info: Optional[Dict[str, Any]] = None
+    ip_address: Optional[str] = None
+    last_location: Optional[str] = None
+    public_key: Optional[str] = None
+    is_active: bool
+    registered_at: datetime
+    last_seen_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraDeviceCreate(BaseModel):
+    device_name: str
+    device_type: str = "desktop"
+    os: Optional[str] = None
+    os_version: Optional[str] = None
+    hardware_info: Optional[Dict[str, Any]] = None
+    ip_address: Optional[str] = None
+    last_location: Optional[str] = None
+    public_key: Optional[str] = None
+
+
+class FloraDeviceUpdate(BaseModel):
+    device_name: Optional[str] = None
+    device_type: Optional[str] = None
+    os: Optional[str] = None
+    os_version: Optional[str] = None
+    hardware_info: Optional[Dict[str, Any]] = None
+    ip_address: Optional[str] = None
+    last_location: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class FloraDeviceHeartbeatRead(BaseModel):
+    id: str
+    agent_id: str
+    status: str
+    health_score: float
+    details: Optional[Dict[str, Any]] = None
+    observed_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraGroupRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    name: str
+    description: Optional[str] = None
+    policy_id: Optional[str] = None
+    is_active: bool
+    member_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraGroupCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+
+class FloraGroupUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class FloraGroupMemberRead(BaseModel):
+    id: str
+    group_id: str
+    agent_id: Optional[str] = None
+    device_id: Optional[str] = None
+    added_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraGroupMemberCreate(BaseModel):
+    agent_id: Optional[str] = None
+    device_id: Optional[str] = None
+
+
+class FloraGroupPolicyAssign(BaseModel):
+    policy_id: str

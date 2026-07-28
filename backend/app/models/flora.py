@@ -67,6 +67,15 @@ class FloraActionStatus(str, PyEnum):
     FAILED = "failed"
 
 
+class FloraDeviceType(str, PyEnum):
+    DESKTOP = "desktop"
+    MOBILE = "mobile"
+    SERVER = "server"
+    EDGE = "edge"
+    POS = "pos"
+    ATM = "atm"
+
+
 class FloraPolicy(Base):
     __tablename__ = "flora_policies"
 
@@ -81,6 +90,59 @@ class FloraPolicy(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
     versions: Mapped[list["FloraPolicyVersion"]] = relationship("FloraPolicyVersion", back_populates="policy")
+
+
+class FloraDevice(Base):
+    __tablename__ = "flora_devices"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    device_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    device_type: Mapped[FloraDeviceType] = mapped_column(
+        Enum(FloraDeviceType, values_callable=lambda x: [e.value for e in x]),
+        nullable=False,
+        default=FloraDeviceType.DESKTOP,
+    )
+    os: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    os_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    hardware_info: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    last_location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    registered_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    agents: Mapped[list["FloraAgent"]] = relationship("FloraAgent", back_populates="device")
+
+
+class FloraGroup(Base):
+    __tablename__ = "flora_groups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    policy_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_policies.id"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    members: Mapped[list["FloraGroupMember"]] = relationship("FloraGroupMember", back_populates="group")
+
+
+class FloraGroupMember(Base):
+    __tablename__ = "flora_group_members"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    group_id: Mapped[str] = mapped_column(String(36), ForeignKey("flora_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_agents.id", ondelete="SET NULL"), nullable=True, index=True)
+    device_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_devices.id", ondelete="SET NULL"), nullable=True, index=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    group: Mapped["FloraGroup"] = relationship("FloraGroup", back_populates="members")
 
 
 class FloraPolicyVersion(Base):
@@ -153,11 +215,11 @@ class FloraAgent(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     deployment_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_deployments.id"), nullable=True, index=True)
+    device_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("flora_devices.id"), nullable=True, index=True)
     agent_key: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
     agent_secret_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     agent_auth_token: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True, index=True)
     last_secret_rotated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     agent_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     status: Mapped[FloraAgentStatus] = mapped_column(
@@ -176,6 +238,7 @@ class FloraAgent(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
     heartbeats: Mapped[list["FloraAgentHeartbeat"]] = relationship("FloraAgentHeartbeat", back_populates="agent")
+    device: Mapped["FloraDevice | None"] = relationship("FloraDevice", back_populates="agents")
 
 
 class FloraAgentHeartbeat(Base):

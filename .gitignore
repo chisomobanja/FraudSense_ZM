@@ -50,3 +50,6 @@ merged_training_data.csv
 # PyInstaller
 *.spec
 *.exe
+
+# Retrain notebook output
+retrain_output/

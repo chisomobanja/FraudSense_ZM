@@ -1,0 +1,40 @@
+{
+  "training_mode": "colab_retrain",
+  "last_updated": "2026-07-28T15:07:52.600346+00:00",
+  "version_tag": "20260728_150752",
+  "trained_on": 200000,
+  "real_samples": 200000,
+  "fraud_rate": 0.000735,
+  "fraud_classifier": {
+    "precision": 0.004012345679012346,
+    "recall": 0.4482758620689655,
+    "f1": 0.007953502600183543,
+    "auc": 0.9266558772351334
+  },
+  "autoencoder": {
+    "threshold": 1.3769977158517577e-07,
+    "anomaly_rate": 0.05
+  },
+  "random_forest": {
+    "auc": 0.8945649388910408
+  },
+  "lightgbm": {
+    "auc": 0.6503887732399092
+  },
+  "neural_network": {
+    "auc": 0.9540576400649091
+  },
+  "graph_analyzer": {
+    "nodes": 294797,
+    "edges": 200000
+  },
+  "advanced_graph_analyzer": {
+    "nodes": 294797,
+    "edges": 200000,
+    "communities": 94797
+  },
+  "knowledge_graph": {
+    "nodes": 294797,
+    "edges": 200000
+  }
+}

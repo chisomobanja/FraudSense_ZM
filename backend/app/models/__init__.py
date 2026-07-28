@@ -30,6 +30,10 @@ from app.models.flora import (
     FloraPolicy,
     FloraPolicyVersion,
     FloraActionAudit,
+    FloraDevice,
+    FloraDeviceType,
+    FloraGroup,
+    FloraGroupMember,
 )
 
 __all__ = [
@@ -53,4 +57,6 @@ __all__ = [
     "FloraSignal", "FloraSignalStatus",
     "FloraAction", "FloraActionStatus", "FloraActionType",
     "FloraPolicy", "FloraPolicyVersion", "FloraActionAudit",
+    "FloraDevice", "FloraDeviceType",
+    "FloraGroup", "FloraGroupMember",
 ]

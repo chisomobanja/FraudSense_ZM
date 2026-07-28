@@ -23,6 +23,9 @@ from app.models.flora import (
     FloraAgentStatus,
     FloraDeployment,
     FloraDeploymentStatus,
+    FloraDevice,
+    FloraGroup,
+    FloraGroupMember,
     FloraPolicy,
     FloraPolicyVersion,
     FloraSignal,
@@ -82,6 +85,12 @@ class FloraRuntime:
             agents = (await db.execute(_maybe_tenant(
                 select(FloraAgent).order_by(FloraAgent.created_at.desc()).limit(20), FloraAgent
             ))).scalars().all()
+            devices = (await db.execute(_maybe_tenant(
+                select(FloraDevice).order_by(FloraDevice.created_at.desc()).limit(20), FloraDevice
+            ))).scalars().all()
+            groups = (await db.execute(_maybe_tenant(
+                select(FloraGroup).order_by(FloraGroup.created_at.desc()).limit(20), FloraGroup
+            ))).scalars().all()
             policies = (await db.execute(_maybe_tenant(
                 select(FloraPolicy).options(selectinload(FloraPolicy.versions)).order_by(FloraPolicy.created_at.desc()).limit(20), FloraPolicy
             ))).scalars().all()
@@ -98,6 +107,9 @@ class FloraRuntime:
                 "deployments": len(deployments),
                 "agents": len(agents),
                 "online_agents": sum(1 for a in agents if a.status == FloraAgentStatus.ONLINE),
+                "devices": len(devices),
+                "online_devices": sum(1 for d in devices if d.last_seen_at and (datetime.now(timezone.utc) - d.last_seen_at).total_seconds() < 300),
+                "groups": len(groups),
                 "signals_24h": await self._count_since(db, FloraSignal, 24, tenant_id=tenant_id),
                 "actions_24h": await self._count_since(db, FloraAction, 24, tenant_id=tenant_id),
             }
@@ -105,6 +117,8 @@ class FloraRuntime:
                 "status": self._last_status,
                 "deployments": deployments,
                 "agents": agents,
+                "devices": devices,
+                "groups": groups,
                 "policies": policies,
                 "recent_signals": recent_signals,
                 "recent_actions": recent_actions,
@@ -295,6 +309,60 @@ class FloraRuntime:
         if tenant_id and hasattr(model, "tenant_id"):
             query = query.where(model.tenant_id == tenant_id)
         result = await db.execute(query)
+        return int(result.scalar_one() or 0)
+
+    async def resolve_policy(
+        self, db, agent_id: str | None = None, device_id: str | None = None, deployment_id: str | None = None
+    ) -> Optional[FloraPolicy]:
+        """Resolve which policy applies to a given agent/device/deployment.
+
+        Priority order:
+        1. Group policy (via agent's groups → group.policy_id)
+        2. Deployment policy (deployment.policy_id)
+        3. Default policy (first active policy)
+        """
+        if agent_id:
+            groups = (await db.execute(
+                select(FloraGroup).join(FloraGroupMember).where(
+                    FloraGroupMember.agent_id == agent_id,
+                    FloraGroup.is_active == True,
+                    FloraGroup.policy_id.isnot(None),
+                )
+            )).scalars().all()
+            if groups:
+                policy = await db.get(FloraPolicy, groups[0].policy_id)
+                if policy and policy.is_active:
+                    return policy
+
+        if device_id:
+            groups = (await db.execute(
+                select(FloraGroup).join(FloraGroupMember).where(
+                    FloraGroupMember.device_id == device_id,
+                    FloraGroup.is_active == True,
+                    FloraGroup.policy_id.isnot(None),
+                )
+            )).scalars().all()
+            if groups:
+                policy = await db.get(FloraPolicy, groups[0].policy_id)
+                if policy and policy.is_active:
+                    return policy
+
+        if deployment_id:
+            deployment = await db.get(FloraDeployment, deployment_id)
+            if deployment and deployment.policy_id:
+                policy = await db.get(FloraPolicy, deployment.policy_id)
+                if policy and policy.is_active:
+                    return policy
+
+        default = (await db.execute(
+            select(FloraPolicy).where(FloraPolicy.is_active == True).order_by(FloraPolicy.created_at.asc()).limit(1)
+        )).scalar_one_or_none()
+        return default
+
+    async def count_group_members(self, db, group_id: str) -> int:
+        result = await db.execute(
+            select(func.count()).select_from(FloraGroupMember).where(FloraGroupMember.group_id == group_id)
+        )
         return int(result.scalar_one() or 0)
 
 
