@@ -1,0 +1,26 @@
+{
+  "control": {
+    "version_tag": "20260728_083400",
+    "manifest": {
+      "fraud_classifier": "fraud_classifier.pkl",
+      "anomaly_detector": "anomaly_detector.pkl",
+      "behavioral_model": "behavioral_model.pkl"
+    },
+    "metrics": {
+      "xgboost_auc": 0.8594542861753595,
+      "ensemble_f1": 0.11872613433323582
+    },
+    "traffic_pct": 100,
+    "is_active": true
+  },
+  "challenger": null,
+  "rules": {
+    "challenger_traffic_pct": 10,
+    "min_challenger_samples": 1000,
+    "auto_promote_threshold": 0.03,
+    "auto_rollback_threshold": -0.05,
+    "evaluation_window_days": 7
+  },
+  "history": [],
+  "last_updated": "2026-07-28T08:34:11.057571+00:00"
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "version": "20260728_083400",
+    "timestamp": "2026-07-28T08:34:00.439103+00:00",
+    "samples": 400000,
+    "accuracy": 0.8594542861753595,
+    "manifest": {
+      "fraud_classifier": "fraud_classifier.pkl",
+      "anomaly_detector": "anomaly_detector.pkl",
+      "behavioral_model": "behavioral_model.pkl"
+    }
+  }
+]

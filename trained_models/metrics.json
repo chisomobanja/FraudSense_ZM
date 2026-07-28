@@ -1,0 +1,54 @@
+{
+  "training_mode": "kaggle_production",
+  "last_updated": "2026-07-28T08:34:00.439103+00:00",
+  "version_tag": "20260728_083400",
+  "manifest": {
+    "fraud_classifier": "fraud_classifier.pkl",
+    "anomaly_detector": "anomaly_detector.pkl",
+    "behavioral_model": "behavioral_model.pkl"
+  },
+  "fraud_classifier": {
+    "precision": 0.004648417324577585,
+    "recall": 0.6631578947368421,
+    "f1": 0.009232121922626025,
+    "auc": 0.8594542861753595
+  },
+  "anomaly_detector": {
+    "anomaly_rate": 0.0499975,
+    "mean_anomaly_score": 0.4509632526977345,
+    "max_anomaly_score": 0.7923550498279215
+  },
+  "trained_on": 400000,
+  "real_samples": 400000,
+  "real_fraud_count": 473,
+  "real_legit_count": 399527,
+  "fraud_rate": 0.0011825,
+  "community_samples": 0,
+  "community_reports_used": 0,
+  "enhanced_classifier": {
+    "random_forest": {
+      "precision": 0.009666839288796823,
+      "recall": 0.5894736842105263,
+      "f1": 0.019021739130434784,
+      "auc": 0.8760756029363816
+    },
+    "lightgbm": {
+      "precision": 0.0006969612489545581,
+      "recall": 0.2631578947368421,
+      "f1": 0.0013902405116085082,
+      "auc": 0.40627159225264203
+    },
+    "neural_network": {
+      "precision": 0.5476190476190477,
+      "recall": 0.24210526315789474,
+      "f1": 0.3357664233576642,
+      "auc": 0.8454845392060968
+    }
+  },
+  "autoencoder": {
+    "threshold": 0.0030336149502545595,
+    "mean_reconstruction_error": 0.0005107063916511834,
+    "max_reconstruction_error": 0.07222483307123184,
+    "anomaly_rate": 0.05
+  }
+}

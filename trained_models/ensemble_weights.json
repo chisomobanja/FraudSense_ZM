@@ -1,0 +1,6 @@
+{
+  "random_forest": 0.2,
+  "xgboost": 0.35,
+  "lightgbm": 0.3,
+  "neural_network": 0.15
+}
