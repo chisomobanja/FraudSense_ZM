@@ -45,6 +45,7 @@ Thumbs.db
 
 # Datasets
 Datasets(1)/
+merged_training_data.csv
 
 # PyInstaller
 *.spec
