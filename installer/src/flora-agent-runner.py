@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Flora Agent Runner — Windows Service host.
-Handles: --install, --uninstall, --service (run as Windows Service), and direct execution.
+Compiled to flora-agent-runner.exe by build.bat.
+Modes: --install, --uninstall, --service, --dashboard, --restart-service
 """
 
 import json
@@ -12,6 +13,7 @@ import signal
 import subprocess
 import urllib.request
 import urllib.error
+import webbrowser
 from datetime import datetime, timezone
 
 INSTALL_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +22,6 @@ DATA_DIR = os.path.join(INSTALL_DIR, "data")
 LOGS_DIR = os.path.join(INSTALL_DIR, "logs")
 CRED_FILE = os.path.join(CONFIG_DIR, "credentials.json")
 CONF_FILE = os.path.join(CONFIG_DIR, "install.conf")
-PID_FILE = os.path.join(DATA_DIR, "agent.pid")
 
 
 def log(msg):
@@ -68,6 +69,13 @@ def _save_creds(creds):
     log(f"Credentials saved to {CRED_FILE}")
 
 
+def _find_python():
+    bundled = os.path.join(INSTALL_DIR, "python", "python.exe")
+    if os.path.exists(bundled):
+        return bundled
+    return sys.executable
+
+
 def cmd_install(token, api_base):
     log(f"Installing Flora agent with token: {token[:20]}...")
     resp = api_post("/flora/enrollments/redeem", {
@@ -96,17 +104,15 @@ def cmd_install(token, api_base):
 
 
 def _install_service():
-    """Install as Windows Service using sc.exe."""
     python_exe = _find_python()
-    runner = os.path.join(INSTALL_DIR, "flora-agent-runner.py")
-    service_cmd = f'"{python_exe}" "{runner}" --service'
+    runner = os.path.join(INSTALL_DIR, "flora-agent-runner.exe")
+    service_cmd = f'"{runner}" --service'
     try:
         subprocess.run([
             "sc.exe", "create", "FloraAgent",
             "binPath=", service_cmd,
             "start=", "auto",
             "DisplayName=", "Flora Agent (FraudSense)",
-            "description=", "Fraud detection agent for Flora control plane",
         ], check=True, capture_output=True)
         subprocess.run(["sc.exe", "description", "FloraAgent",
             "Monitors transactions and reports signals to FraudSense Flora control plane."],
@@ -114,23 +120,26 @@ def _install_service():
         subprocess.run(["sc.exe", "start", "FloraAgent"], check=True, capture_output=True)
         log("FloraAgent service installed and started.")
     except subprocess.CalledProcessError as e:
-        log(f"Service install warning (may need admin): {e.stderr.decode()}")
+        err = e.stderr.decode() if e.stderr else str(e)
+        log(f"Service install warning: {err}")
 
 
 def cmd_uninstall():
     try:
         subprocess.run(["sc.exe", "stop", "FloraAgent"], capture_output=True, timeout=15)
+    except Exception:
+        pass
+    try:
         subprocess.run(["sc.exe", "delete", "FloraAgent"], capture_output=True)
     except Exception:
         pass
-    for f in [CRED_FILE, PID_FILE, CONF_FILE]:
+    for f in [CRED_FILE, CONF_FILE]:
         if os.path.exists(f):
             os.remove(f)
     log("Flora agent uninstalled.")
 
 
 def cmd_service():
-    """Run as a Windows service (endless heartbeat loop)."""
     log("Flora agent service starting...")
     creds = _load_creds()
     if not creds.get("agent_key"):
@@ -165,28 +174,32 @@ def cmd_service():
     log("Flora agent service stopped.")
 
 
-def _find_python():
-    """Find Python executable bundled or on PATH."""
-    bundled = os.path.join(INSTALL_DIR, "python", "python.exe")
-    if os.path.exists(bundled):
-        return bundled
-    return sys.executable
+def cmd_dashboard():
+    creds = _load_creds()
+    base = creds.get("api_base", "http://fraudsense.zm").replace("/api/v1", "").replace("/api", "")
+    webbrowser.open(f"{base}/flora")
+
+
+def cmd_restart_service():
+    try:
+        subprocess.run(["sc.exe", "stop", "FloraAgent"], capture_output=True, timeout=15)
+    except Exception:
+        pass
+    time.sleep(2)
+    try:
+        subprocess.run(["sc.exe", "start", "FloraAgent"], capture_output=True)
+        log("FloraAgent service restarted.")
+    except Exception as e:
+        log(f"Failed to restart service: {e}")
 
 
 def main():
     if len(sys.argv) < 2:
-        print("Flora Agent Runner")
-        print("Usage:")
-        print("  flora-agent-runner.py --install --token=<token> [--api=<url>]")
-        print("  flora-agent-runner.py --uninstall")
-        print("  flora-agent-runner.py --service")
-        print("  flora-agent-runner.py (run once, heartbeat loop)")
+        cmd_service()
         return
 
-    args = {k: v for k, v in (a.split("=", 1) for a in sys.argv[1:] if "=" in a)}
-    flags = set(a for a in sys.argv[1:] if not a.startswith("--") and not a.startswith("-") or "=" not in a)
-
-    if "--install" in sys.argv or "-i" in flags:
+    if "--install" in sys.argv:
+        args = {k: v for k, v in (a.split("=", 1) for a in sys.argv[1:] if "=" in a)}
         token = args.get("--token", "")
         api_base = args.get("--api", "http://localhost:8001/api/v1")
         if not token and os.path.exists(CONF_FILE):
@@ -201,10 +214,19 @@ def main():
             sys.exit(1)
         if not cmd_install(token, api_base):
             sys.exit(1)
-    elif "--uninstall" in sys.argv or "-u" in flags:
+
+    elif "--uninstall" in sys.argv:
         cmd_uninstall()
-    elif "--service" in sys.argv or "-s" in flags:
+
+    elif "--service" in sys.argv:
         cmd_service()
+
+    elif "--dashboard" in sys.argv:
+        cmd_dashboard()
+
+    elif "--restart-service" in sys.argv:
+        cmd_restart_service()
+
     else:
         cmd_service()
 

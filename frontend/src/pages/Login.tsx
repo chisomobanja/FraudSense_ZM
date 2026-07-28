@@ -35,6 +35,7 @@ export function Login() {
       {/* Left - brand panel */}
       <div className="hidden lg:flex w-1/2 bg-surface flex-col justify-between p-12">
         <div className="flex items-center gap-3">
+          <img src="/fraudsense-logo.png" alt="FraudSense" className="h-10 w-10 object-contain" />
           <div>
             <span className="font-display text-text-primary text-2xl">FRAUDSENSE</span>
             <span className="font-display text-fraud text-2xl"> ZM</span>
@@ -60,6 +61,7 @@ export function Login() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2 mb-8">
+            <img src="/fraudsense-logo.png" alt="FraudSense" className="h-8 w-8 object-contain" />
             <span className="font-display text-text-primary text-xl">FRAUDSENSE</span>
             <span className="font-display text-fraud text-xl"> ZM</span>
           </div>

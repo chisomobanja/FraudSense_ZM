@@ -4,7 +4,7 @@ import { Wifi, WifiOff, Sun, Moon } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 
 interface HeaderProps {
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   action?: ReactNode;
 }
@@ -25,7 +25,7 @@ export function Header({ title, subtitle, action }: HeaderProps) {
   return (
     <div className="flex items-start justify-between mb-8">
       <div>
-        <h1 className="font-display text-3xl text-text-primary tracking-wide">{title.toUpperCase()}</h1>
+        <h1 className="font-display text-3xl text-text-primary tracking-wide">{typeof title === "string" ? title.toUpperCase() : title}</h1>
         {subtitle && <p className="text-text-secondary text-sm mt-1">{subtitle}</p>}
       </div>
 

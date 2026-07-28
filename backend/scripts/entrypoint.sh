@@ -10,6 +10,9 @@ python scripts/seed_data.py
 echo "==> Seeding fraud technique registry..."
 python scripts/seed_techniques.py
 
+echo "==> Seeding demo data (entities, screenshots, leads)..."
+python scripts/seed_demo_data.py
+
 echo "==> Training ML models (if not cached)..."
 python scripts/train_models.py
 

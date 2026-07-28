@@ -1,13 +1,16 @@
 ; Flora Agent for Windows — Inno Setup Installer
 ; Compile with Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
-; Usage: iscc.exe flora-agent.iss
+; Run build.bat first to optionally compile the .exe, or this .iss
+; works standalone using the .py + bundled Python.
 
 #define MyAppName "Flora Agent"
 #define MyAppShortName "FloraAgent"
 #define MyAppVersion "1.0.0"
+#ifndef IncludeExe
+  #define IncludeExe ""
+#endif
 #define MyAppPublisher "FraudSense Zambia"
 #define MyAppURL "https://fraudsense.zm"
-#define MyAppExeName "flora-agent-runner.exe"
 
 [Setup]
 AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
@@ -30,6 +33,8 @@ DisableProgramGroupPage=yes
 CloseApplications=no
 UninstallDisplayIcon={app}\flora.ico
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -44,21 +49,25 @@ Name: "service"; Description: "Install as Windows Service (auto-start)"; Types: 
 Name: "shortcuts"; Description: "Start Menu shortcuts"; Types: full
 
 [Files]
-; Agent runner core
+; Agent runner script (always included)
 Source: "src\flora-agent-runner.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "src\flora_agent\*"; DestDir: "{app}\flora_agent"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; Embedded Python 3.12 (portable) — uncomment after downloading
-; Source: "python-3.12.3-embed-amd64\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Compiled .exe (only when building via build.bat with /dIncludeExe)
+#if IncludeExe != ""
+Source: "{#IncludeExe}"; DestDir: "{app}\flora-agent-runner.exe"; Flags: ignoreversion
+#endif
 
-; Config templates
+; Embedded Python 3.12 portable
+Source: "python-3.12.3-embed-amd64\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; Config template
 Source: "src\config.template.json"; DestDir: "{app}"; Flags: ignoreversion
 
-; Service wrapper
-Source: "src\service-wrapper.bat"; DestDir: "{app}"; Flags: ignoreversion
-
-; Icon
+; Icons + branding
 Source: "src\flora.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "src\fraudsense-logo.png"; DestDir: "{app}"; Flags: ignoreversion
+Source: "src\flora-logo.png"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dir]
 Name: "{app}\data"; Permissions: users-full
@@ -69,60 +78,42 @@ Name: "{app}\config"; Permissions: users-full
 Type: filesandordirs; Name: "{app}\data\*"
 Type: filesandordirs; Name: "{app}\logs\*"
 
-[Registration]
-; Register as a Windows Event Log source
-Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Application\{#MyAppShortName}"; ValueType: string; ValueName: "EventMessageFile"; ValueData: "{app}\python\python3.dll"; Flags: uninsdeletekey
-
 [Run]
-; Only run setup if user entered a token on the wizard page
-Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --install --token=""{code:GetEnrollmentToken}"" --api=""{code:GetApiBaseUrl}"" --dir=""{app}"""; WorkingDir: "{app}"; Flags: runhidden; StatusMsg: "Registering agent with FraudSense Flora..."
+Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --install --token=""{code:GetEnrollmentToken}"" --api=""{code:GetApiBaseUrl}"""; WorkingDir: "{app}"; Flags: runhidden; StatusMsg: "Registering agent with FraudSense Flora..."; Check: EnrollmentTokenEntered
 
 [UninstallRun]
-Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --uninstall --dir=""{app}"""; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "FloraAgentUninstall"
+Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --uninstall"; WorkingDir: "{app}"; Flags: runhidden
 
 [Icons]
-Name: "{group}\{#MyAppName} Dashboard"; Filename: "https://fraudsense.zm/flora"; IconFilename: "{app}\flora.ico"
-Name: "{group}\{#MyAppName} Service (restart)"; Filename: "net"; Parameters: "stop FloraAgent && net start FloraAgent"; WorkingDir: "{app}"; IconFilename: "{app}\flora.ico"
+Name: "{group}\{#MyAppName} Dashboard"; Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --dashboard"; IconFilename: "{app}\flora.ico"
+Name: "{group}\{#MyAppName} Service (restart)"; Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"" --restart-service"; IconFilename: "{app}\flora.ico"
 Name: "{group}\{#MyAppName} Logs"; Filename: "{app}\logs"; IconFilename: "{app}\flora.ico"
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\flora.ico"
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\flora-agent-runner.py"; IconFilename: "{app}\flora.ico"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\python\python.exe"; Parameters: """{app}\flora-agent-runner.py"""; WorkingDir: "{app}"; IconFilename: "{app}\flora.ico"
 
 [CustomMessages]
 EnrollmentTokenPageTitle=Enrollment Token
 EnrollmentTokenPageDescription=Enter the Flora enrollment token from your FraudSense dashboard.
 EnrollmentTokenLabel=&Enrollment token:
 ApiBaseUrlLabel=&API base URL (optional):
-InstallingLabel=Registering agent and configuring service...
 
 [Code]
 var
   EnrollmentTokenPage: TInputQueryWizardPage;
-  ApiBaseUrl: String;
 
 procedure InitializeWizard;
 begin
-  { Create custom wizard page for enrollment token }
   EnrollmentTokenPage := CreateInputQueryPage(
     wpSelectComponents,
     ExpandConstant('{cm:EnrollmentTokenPageTitle}'),
     ExpandConstant('{cm:EnrollmentTokenPageDescription}'),
-    'You can find your enrollment token in the Flora dashboard under "Enrollment Studio".' + #13#10 +
+    'Get your enrollment token from the Flora dashboard under "Enrollment Studio".' + #13#10 +
     'Leave blank to configure manually after installation.'
   );
 
-  { Enrollment token field }
-  EnrollmentTokenPage.Add(
-    ExpandConstant('{cm:EnrollmentTokenLabel}'),
-    False
-  );
+  EnrollmentTokenPage.Add(ExpandConstant('{cm:EnrollmentTokenLabel}'), False);
+  EnrollmentTokenPage.Add(ExpandConstant('{cm:ApiBaseUrlLabel}'), False);
 
-  { API base URL field (optional) }
-  EnrollmentTokenPage.Add(
-    ExpandConstant('{cm:ApiBaseUrlLabel}'),
-    False
-  );
-
-  { Set default values }
   EnrollmentTokenPage.Values[0] := '';
   EnrollmentTokenPage.Values[1] := 'http://localhost:8001/api/v1';
 end;
@@ -140,32 +131,17 @@ begin
     Result := EnrollmentTokenPage.Values[1];
 end;
 
-function ShouldSkipPage(PageID: Integer): Boolean;
+function EnrollmentTokenEntered: Boolean;
 begin
-  Result := False;
+  Result := EnrollmentTokenPage.Values[0] <> '';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
-    { Create data directory if it doesn't exist }
-    if not DirExists(ExpandConstant('{app}\data')) then
-      CreateDir(ExpandConstant('{app}\data'));
-    if not DirExists(ExpandConstant('{app}\logs')) then
-      CreateDir(ExpandConstant('{app}\logs'));
-    if not DirExists(ExpandConstant('{app}\config')) then
-      CreateDir(ExpandConstant('{app}\config'));
-
-    { Save enrollment config }
-    if EnrollmentTokenPage.Values[0] <> '' then
-    begin
-      SaveStringToFile(
-        ExpandConstant('{app}\config\install.conf'),
-        'ENROLLMENT_TOKEN=' + EnrollmentTokenPage.Values[0] + #13#10 +
-        'API_BASE_URL=' + GetApiBaseUrl('') + #13#10,
-        False
-      );
-    end;
+    CreateDir(ExpandConstant('{app}\data'));
+    CreateDir(ExpandConstant('{app}\logs'));
+    CreateDir(ExpandConstant('{app}\config'));
   end;
 end;

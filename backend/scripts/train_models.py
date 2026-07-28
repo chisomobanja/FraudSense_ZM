@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.config import settings
 from app.ml.feature_engineering import extract_features, compute_historical_stats, save_feature_stats
+from app.ml.enhanced_classifier import enhanced_classifier
 
 import fcntl
 
@@ -532,21 +533,87 @@ print("==> Training behavioral model...")
 from app.ml.behavioral_model import behavioral_model
 behavioral_model.train(X)
 
+# ── Train autoencoder detector ────────────────────────────────────────────────
+print("==> Training autoencoder anomaly detector...")
+from app.ml.autoencoder_detector import autoencoder_detector
+autoencoder_metrics = autoencoder_detector.train(X)
+print(f"  Autoencoder threshold={autoencoder_metrics['threshold']:.4f}, anomaly_rate={autoencoder_metrics['anomaly_rate']:.2%}")
+
+# ── Train enhanced classifier sub-models ──────────────────────────────────────
+print("==> Training enhanced classifier (Random Forest, LightGBM, Neural Network)...")
+if n_fraud > 0 and n_legit > 0:
+    rf_metrics = enhanced_classifier.train_random_forest(X, y)
+    if rf_metrics:
+        print(f"  Random Forest: auc={rf_metrics.get('auc', 0):.3f}")
+    lgb_metrics = enhanced_classifier.train_lightgbm(X, y)
+    if lgb_metrics:
+        print(f"  LightGBM: auc={lgb_metrics.get('auc', 0):.3f}")
+    nn_metrics = enhanced_classifier.train_neural_network(X, y)
+    if nn_metrics:
+        print(f"  Neural Network: auc={nn_metrics.get('auc', 0):.3f}")
+    enhanced_classifier.is_loaded = True
+else:
+    print("  Skipping enhanced sub-models (need both fraud and legit samples).")
+    rf_metrics = lgb_metrics = nn_metrics = {}
+
+# ── Rebuild graph analyzers from transaction data ─────────────────────────────
+print("==> Rebuilding graph analyzers from transaction data...")
+from app.ml.graph_analyzer import graph_analyzer
+from app.ml.advanced_graph_analyzer import advanced_graph_analyzer
+from app.ml.knowledge_graph import knowledge_graph
+
+graph_analyzer.graph.clear()
+advanced_graph_analyzer.graph.clear()
+
+from app.ml.knowledge_graph import KnowledgeGraph
+fresh_knowledge_graph = KnowledgeGraph()
+
+for i, tx in enumerate(transactions):
+    sender = tx.get("sender_account", f"sender_{i}")
+    receiver = tx.get("receiver_account", f"receiver_{i}")
+    amount = float(tx.get("amount", 0))
+    tx_id = f"tx_train_{i}"
+
+    graph_analyzer.add_transaction(sender, receiver, amount, tx_id)
+    advanced_graph_analyzer.add_relationship(sender, receiver, weight=min(amount / 1000, 10), relationship_type="transaction")
+
+    fresh_knowledge_graph.add_node(sender, "account", label=sender[:12], risk_score=0.5 if labels[i] else 0.0)
+    fresh_knowledge_graph.add_node(receiver, "account", label=receiver[:12], risk_score=0.5 if labels[i] else 0.0)
+    fresh_knowledge_graph.add_edge(sender, receiver, "transferred_to", weight=min(amount / 1000, 10))
+
+graph_analyzer.save()
+advanced_graph_analyzer.run_louvain_community_detection()
+advanced_graph_analyzer.save()
+fresh_knowledge_graph.save()
+
+import app.ml.knowledge_graph as kg_mod
+kg_mod.knowledge_graph = fresh_knowledge_graph
+knowledge_graph = fresh_knowledge_graph
+print(f"  Graph: {graph_analyzer.graph.number_of_nodes()} nodes, {graph_analyzer.graph.number_of_edges()} edges")
+print(f"  Advanced: {advanced_graph_analyzer.graph.number_of_nodes()} nodes, {len(set(advanced_graph_analyzer.communities.values()))} communities")
+print(f"  Knowledge Graph: {len(knowledge_graph.nodes)} nodes, {len(knowledge_graph.edges)} edges")
+
 # ── Save models with timestamps ───────────────────────────────────────────────
 from datetime import datetime, timezone
 ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-NEW_CLASSIFIER_NAME = f"classifier_{ts}.pkl"
-NEW_ANOMALY_NAME    = f"anomaly_{ts}.pkl"
-NEW_BEHAVIORAL_NAME = f"behavioral_{ts}.pkl"
+NEW_CLASSIFIER_NAME  = f"classifier_{ts}.pkl"
+NEW_ANOMALY_NAME     = f"anomaly_{ts}.pkl"
+NEW_BEHAVIORAL_NAME  = f"behavioral_{ts}.pkl"
 
-NEW_CLASSIFIER_PATH = os.path.join(MODEL_DIR, NEW_CLASSIFIER_NAME)
-NEW_ANOMALY_PATH    = os.path.join(MODEL_DIR, NEW_ANOMALY_NAME)
-NEW_BEHAVIORAL_PATH = os.path.join(MODEL_DIR, NEW_BEHAVIORAL_NAME)
+NEW_CLASSIFIER_PATH  = os.path.join(MODEL_DIR, NEW_CLASSIFIER_NAME)
+NEW_ANOMALY_PATH     = os.path.join(MODEL_DIR, NEW_ANOMALY_NAME)
+NEW_BEHAVIORAL_PATH  = os.path.join(MODEL_DIR, NEW_BEHAVIORAL_NAME)
 
 fraud_classifier.save(NEW_CLASSIFIER_PATH)
 anomaly_detector.save(NEW_ANOMALY_PATH)
 behavioral_model.save(NEW_BEHAVIORAL_PATH)
+
+# ── Save canonical symlinks (point to latest) ─────────────────────────────────
+import shutil
+shutil.copy2(NEW_CLASSIFIER_PATH, CLASSIFIER_PATH)
+shutil.copy2(NEW_ANOMALY_PATH, ANOMALY_PATH)
+shutil.copy2(NEW_BEHAVIORAL_PATH, BEHAVIORAL_PATH)
 
 # ── Save metrics + Manifest ───────────────────────────────────────────────────
 real_samples = n_total if training_mode == "real_data_only" else 0
@@ -563,6 +630,23 @@ all_metrics = {
     },
     "fraud_classifier": metrics,
     "anomaly_detector": anon_metrics,
+    "autoencoder": autoencoder_metrics,
+    "random_forest": {k: float(v) for k, v in rf_metrics.items()} if rf_metrics else {},
+    "lightgbm": {k: float(v) for k, v in lgb_metrics.items()} if lgb_metrics else {},
+    "neural_network": {k: float(v) for k, v in nn_metrics.items()} if nn_metrics else {},
+    "graph_analyzer": {
+        "nodes": graph_analyzer.graph.number_of_nodes(),
+        "edges": graph_analyzer.graph.number_of_edges(),
+    },
+    "advanced_graph_analyzer": {
+        "nodes": advanced_graph_analyzer.graph.number_of_nodes(),
+        "edges": advanced_graph_analyzer.graph.number_of_edges(),
+        "communities": len(set(advanced_graph_analyzer.communities.values())),
+    },
+    "knowledge_graph": {
+        "nodes": len(knowledge_graph.nodes),
+        "edges": len(knowledge_graph.edges),
+    },
     "trained_on": n_total,
     "real_samples": real_samples,
     "synthetic_samples": synthetic_samples,

@@ -168,7 +168,7 @@ export function Flora() {
   return (
     <div className="fade-in pb-10">
       <Header
-        title="Flora"
+        title={<span><img src="/flora-logo.png" alt="Flora" className="h-7 w-7 inline object-contain mr-2 -mt-1" />Flora</span>}
         subtitle="FraudSense control plane — tenant-scoped deployments, policies, agents, and actions"
         action={
           <button

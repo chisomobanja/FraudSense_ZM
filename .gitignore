@@ -7,17 +7,26 @@ venv/
 .env
 *.env
 
-# ML models (large binaries - train on the server)
+# ML models (runtime copies - ignore; canonical trained models in trained_models/ are tracked)
 backend/ml_models/
 ml_models/
-*.pkl
-*.joblib
+backend/ml_models/*.pkl
+backend/ml_models/*.joblib
+ml_models/*.pkl
+ml_models/*.joblib
 
-# Node
+# Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.env
 frontend/.env.local
+
+# Installer build artifacts
+installer/dist/
+installer/python-3.12.3-embed-amd64/
+installer/python-3.12.3-embed-amd64.zip
+installer/src/*.exe
+installer/src/*.spec
 
 # Docker volumes / data
 postgres_data/
@@ -27,9 +36,16 @@ redis_data/
 .DS_Store
 Thumbs.db
 
+# Windows NTFS alternate data streams (Zone.Identifier leaks)
+*:Zone.Identifier
+
 # IDE
 .vscode/
 .idea/
 
 # Datasets
 Datasets(1)/
+
+# PyInstaller
+*.spec
+*.exe

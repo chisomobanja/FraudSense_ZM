@@ -275,9 +275,10 @@ class EnhancedClassifier:
         if "xgboost" in weights:
             try:
                 from app.ml.fraud_classifier import fraud_classifier
-                if fraud_classifier.is_loaded:
-                    xgb_score = 0.0
-                    scores["xgboost"] = weights.get("xgboost", 0.4)
+                if fraud_classifier.is_loaded and fraud_classifier.model is not None:
+                    features_2d = features.reshape(1, -1) if len(features.shape) == 1 else features
+                    xgb_score = float(fraud_classifier.model.predict_proba(features_2d)[0, 1])
+                    scores["xgboost"] = xgb_score
             except Exception:
                 pass
 

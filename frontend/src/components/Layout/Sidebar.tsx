@@ -51,6 +51,7 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-6">
         <div className="flex items-center gap-2.5">
+          <img src="/fraudsense-logo.png" alt="FraudSense" className="h-8 w-8 object-contain" />
           <div>
             <span className="font-display text-text-primary text-lg tracking-wide">FRAUDSENSE</span>
             <span className="font-display text-fraud text-lg tracking-wide"> ZM</span>
