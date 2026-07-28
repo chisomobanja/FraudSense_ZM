@@ -11,6 +11,24 @@ from app.models.technique import FraudTactic, FraudTechnique, FraudTechniqueDete
 from app.models.subscription import SubscriptionPlan, SubscriptionTier, SubscriptionStatus, TenantSubscription
 from app.models.training import TrainingBatch, TrainingBatchStatus, TrainingSample
 from app.models.lead_intelligence import LeadInvestigation, LeadFinding, InputType, RiskLevel, FindingStatus
+from app.models.flora import (
+    FloraDeployment,
+    FloraDeploymentStatus,
+    FloraDeploymentType,
+    FloraEnrollmentStatus,
+    FloraEnrollmentToken,
+    FloraAgent,
+    FloraAgentStatus,
+    FloraAgentHeartbeat,
+    FloraSignal,
+    FloraSignalStatus,
+    FloraAction,
+    FloraActionStatus,
+    FloraActionType,
+    FloraPolicy,
+    FloraPolicyVersion,
+    FloraActionAudit,
+)
 
 __all__ = [
     "User", "UserRole",
@@ -27,4 +45,10 @@ __all__ = [
     "SubscriptionPlan", "SubscriptionTier", "SubscriptionStatus", "TenantSubscription",
     "TrainingBatch", "TrainingBatchStatus", "TrainingSample",
     "LeadInvestigation", "LeadFinding", "InputType", "RiskLevel", "FindingStatus",
+    "FloraDeployment", "FloraDeploymentStatus", "FloraDeploymentType",
+    "FloraEnrollmentToken", "FloraEnrollmentStatus",
+    "FloraAgent", "FloraAgentStatus", "FloraAgentHeartbeat",
+    "FloraSignal", "FloraSignalStatus",
+    "FloraAction", "FloraActionStatus", "FloraActionType",
+    "FloraPolicy", "FloraPolicyVersion", "FloraActionAudit",
 ]

@@ -30,6 +30,8 @@ FraudSense is a full-stack fraud intelligence platform composed of:
 - [backend.md](/Users/banja/Desktop/FraudSense_ZM/docs/backend.md)
 - [frontend.md](/Users/banja/Desktop/FraudSense_ZM/docs/frontend.md)
 - [data-and-api.md](/Users/banja/Desktop/FraudSense_ZM/docs/data-and-api.md)
+- [flora.md](/Users/banja/Desktop/FraudSense_ZM/docs/flora.md)
+- [flora-agent-platform.md](/Users/banja/Desktop/FraudSense_ZM/docs/flora-agent-platform.md)
 - [module-inventory.md](/Users/banja/Desktop/FraudSense_ZM/docs/module-inventory.md)
 - [code-atlas.md](/Users/banja/Desktop/FraudSense_ZM/docs/code-atlas.md)
 - [dependency-map.md](/Users/banja/Desktop/FraudSense_ZM/docs/dependency-map.md)

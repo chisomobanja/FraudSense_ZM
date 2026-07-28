@@ -33,6 +33,7 @@ from app.api.v1 import (
     transactions,
     users,
     websocket_routes,
+    flora,
 )
 from app.config import settings
 from app.ml.model_manager import model_manager
@@ -41,6 +42,7 @@ from app.database import engine, Base
 from app.ml.feature_engineering import FEATURE_STATS_PATH, compute_historical_stats, save_feature_stats
 from app.models.transaction import Transaction
 from sqlalchemy import select, func
+from app.flora.runtime import flora_runtime
 
 logger = structlog.get_logger()
 API_PREFIX = "/api/v1"
@@ -63,6 +65,7 @@ class StartupCoordinator:
             os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
         model_manager.load_all()
         await seed_all()
+        flora_runtime.start()
         # Write feature_stats.json after seed data is available
         if not os.path.exists(FEATURE_STATS_PATH):
             try:
@@ -102,6 +105,7 @@ def _versioned_routers() -> Iterable:
         training.router,
         intelligence.router,
         leads.router,
+        flora.router,
     )
 
 
@@ -115,6 +119,7 @@ def create_app() -> FastAPI:
         logger.info("fraudsense_startup", version=settings.VERSION, env=settings.ENVIRONMENT)
         await startup.initialize()
         yield
+        await flora_runtime.stop()
         logger.info("fraudsense_shutdown")
 
     app = FastAPI(

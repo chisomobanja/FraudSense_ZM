@@ -1,0 +1,214 @@
+from datetime import datetime
+from typing import Optional, List, Dict, Any
+
+from pydantic import BaseModel, Field
+
+
+class FloraPolicyVersionRead(BaseModel):
+    id: str
+    version_tag: str
+    rules: Dict[str, Any]
+    thresholds: Optional[Dict[str, Any]] = None
+    notes: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraPolicyRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    name: str
+    description: Optional[str] = None
+    active_version_id: Optional[str] = None
+    scope: Optional[Dict[str, Any]] = None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+    versions: List[FloraPolicyVersionRead] = Field(default_factory=list)
+
+    model_config = {"from_attributes": True}
+
+
+class FloraPolicyCreate(BaseModel):
+    tenant_id: Optional[str] = None
+    name: str
+    description: Optional[str] = None
+    scope: Optional[Dict[str, Any]] = None
+    initial_rules: Dict[str, Any]
+    thresholds: Optional[Dict[str, Any]] = None
+
+
+class FloraPolicyUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    scope: Optional[Dict[str, Any]] = None
+    is_active: Optional[bool] = None
+
+
+class FloraPolicyVersionCreate(BaseModel):
+    version_tag: str
+    rules: Dict[str, Any]
+    thresholds: Optional[Dict[str, Any]] = None
+    notes: Optional[str] = None
+
+
+class FloraDeploymentRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    name: str
+    deployment_type: str
+    status: str
+    policy_id: Optional[str] = None
+    model_bundle: Optional[Dict[str, Any]] = None
+    config: Optional[Dict[str, Any]] = None
+    last_seen_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraEnrollmentTokenRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    deployment_id: Optional[str] = None
+    token: str
+    label: str
+    status: str
+    expires_at: Optional[datetime] = None
+    enrollment_metadata: Optional[Dict[str, Any]] = None
+    redeemed_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraEnrollmentTokenCreate(BaseModel):
+    tenant_id: Optional[str] = None
+    deployment_id: Optional[str] = None
+    label: str
+    expires_at: Optional[datetime] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class FloraEnrollmentTokenRedeem(BaseModel):
+    token: str
+    name: str
+    agent_type: str
+    version: Optional[str] = None
+    capabilities: Optional[List[str]] = None
+    config: Optional[Dict[str, Any]] = None
+    deployment_id: Optional[str] = None
+
+
+class FloraAgentRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    deployment_id: Optional[str] = None
+    agent_key: str
+    name: str
+    agent_type: str
+    status: str
+    version: Optional[str] = None
+    capabilities: Optional[List[str]] = None
+    config: Optional[Dict[str, Any]] = None
+    health_score: float
+    last_heartbeat_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraAgentHeartbeatCreate(BaseModel):
+    status: str
+    health_score: float = 0.0
+    details: Optional[Dict[str, Any]] = None
+
+
+class FloraSignalCreate(BaseModel):
+    source: str
+    event_type: str
+    correlation_id: Optional[str] = None
+    payload: Dict[str, Any]
+    risk_score: float = 0.0
+    deployment_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    tenant_id: Optional[str] = None
+
+
+class FloraSignalRead(BaseModel):
+    id: str
+    tenant_id: Optional[str] = None
+    deployment_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    source: str
+    event_type: str
+    correlation_id: Optional[str] = None
+    payload: Dict[str, Any]
+    risk_score: float
+    status: str
+    created_at: datetime
+    processed_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+class FloraActionRead(BaseModel):
+    id: str
+    signal_id: Optional[str] = None
+    tenant_id: Optional[str] = None
+    action_type: str
+    status: str
+    reason: Optional[str] = None
+    target: Optional[Dict[str, Any]] = None
+    action_metadata: Optional[Dict[str, Any]] = None
+    executed_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraAuditRead(BaseModel):
+    id: str
+    action_id: str
+    actor: str
+    status: str
+    message: Optional[str] = None
+    details: Optional[Dict[str, Any]] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FloraDashboard(BaseModel):
+    status: str
+    deployments: List[FloraDeploymentRead]
+    agents: List[FloraAgentRead]
+    policies: List[FloraPolicyRead]
+    recent_signals: List[FloraSignalRead]
+    recent_actions: List[FloraActionRead]
+    recent_audits: List[FloraAuditRead]
+    counters: Dict[str, int]
+
+
+class FloraAgentRegister(BaseModel):
+    tenant_id: Optional[str] = None
+    deployment_id: Optional[str] = None
+    name: str
+    agent_type: str
+    version: Optional[str] = None
+    capabilities: Optional[List[str]] = None
+    config: Optional[Dict[str, Any]] = None
+    enrollment_token: Optional[str] = None
+
+
+class FloraAgentRegisterResponse(BaseModel):
+    id: str
+    agent_key: str
+    status: str
+    message: str
+    installer_hint: Optional[str] = None

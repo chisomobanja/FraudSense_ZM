@@ -180,6 +180,28 @@ export function createIntelligenceApi(api: AxiosInstance) {
   };
 }
 
+export function createFloraApi(api: AxiosInstance) {
+  return {
+    status: () => api.get("/flora/status"),
+    deployments: () => api.get("/flora/deployments"),
+    enrollments: () => api.get("/flora/enrollments"),
+    agents: () => api.get("/flora/agents"),
+    policies: () => api.get("/flora/policies"),
+    signals: () => api.get("/flora/signals"),
+    actions: () => api.get("/flora/actions"),
+    audits: () => api.get("/flora/audits"),
+    registerAgent: (data: Record<string, unknown>) => api.post("/flora/agents/register", data),
+    heartbeat: (agentId: string, data: Record<string, unknown>) => api.post(`/flora/agents/${agentId}/heartbeat`, data),
+    ingestSignal: (data: Record<string, unknown>) => api.post("/flora/signals", data),
+    createEnrollment: (data: Record<string, unknown>) => api.post("/flora/enrollments", data),
+    redeemEnrollment: (data: Record<string, unknown>) => api.post("/flora/enrollments/redeem", data),
+    createPolicy: (data: Record<string, unknown>) => api.post("/flora/policies", data),
+    updatePolicy: (policyId: string, data: Record<string, unknown>) => api.patch(`/flora/policies/${policyId}`, data),
+    addPolicyVersion: (policyId: string, data: Record<string, unknown>) =>
+      api.post(`/flora/policies/${policyId}/versions`, data),
+  };
+}
+
 export function createLeadsApi(api: AxiosInstance) {
   return {
     investigate: (inputType: string, inputValue: string) =>

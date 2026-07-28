@@ -19,6 +19,8 @@ from app.core.auth import get_current_user
 from app.core.websocket import ws_manager
 from app.config import settings
 import structlog
+from app.flora.guard import evaluate_precheck
+from app.flora.runtime import flora_runtime
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 logger = structlog.get_logger()
@@ -91,6 +93,18 @@ async def score_single_transaction(
 
     ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
     scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+    flora_precheck = await evaluate_precheck(db, {
+        "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
+        "source": "transaction",
+        "event_type": "transaction_precheck",
+        "correlation_id": ab_tx_id,
+        "payload": {
+            **tx_data,
+            "transaction_id": ab_tx_id,
+            "risk_level": scoring["risk_level"].value if hasattr(scoring["risk_level"], "value") else str(scoring["risk_level"]),
+        },
+        "risk_score": scoring["fraud_score"],
+    })
 
     transaction = Transaction(
         **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},
@@ -101,7 +115,13 @@ async def score_single_transaction(
         fraud_reasons=scoring["fraud_reasons"],
         model_version=scoring["model_version"],
         processing_time_ms=scoring["processing_time_ms"],
-        status=TransactionStatus.FLAGGED if scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL) else TransactionStatus.APPROVED,
+        status=(
+            TransactionStatus.DECLINED
+            if flora_precheck.decision.action_type.value == "block"
+            else TransactionStatus.UNDER_REVIEW
+            if flora_precheck.decision.action_type.value == "hold"
+            else TransactionStatus.APPROVED
+        ),
     )
     db.add(transaction)
     await db.flush()
@@ -109,7 +129,7 @@ async def score_single_transaction(
     await resolve_transaction_entities(db, transaction)
 
     alert = None
-    if scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
+    if flora_precheck.decision.action_type.value in {"hold", "block"} or scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
         alert = await create_fraud_alert(db, transaction, scoring)
 
     await db.commit()
@@ -125,6 +145,35 @@ async def score_single_transaction(
             "sender_account": transaction.sender_account[:6] + "***",
             "alert_id": alert.id if alert else None,
         }
+    })
+    await ws_manager.broadcast({
+        "event": "flora_signal_injected",
+        "data": {
+            "transaction_id": transaction.id,
+            "action_type": flora_precheck.decision.action_type.value,
+            "confidence": flora_precheck.decision.confidence,
+            "watchers": [
+                {"name": w.name, "risk_score": w.risk_score, "reasons": w.reasons}
+                for w in flora_precheck.watchers
+            ],
+        },
+    }, room="flora")
+    await flora_runtime.publish({
+        "flora_prechecked": True,
+        "prechecked_action": flora_precheck.decision.action_type.value,
+        "tenant_id": transaction.tenant_id,
+        "source": "transaction",
+        "event_type": "transaction_scored",
+        "correlation_id": transaction.external_id or transaction.id,
+        "payload": {
+            "transaction_id": transaction.id,
+            "amount": transaction.amount,
+            "currency": transaction.currency,
+            "sender_account": transaction.sender_account,
+            "receiver_account": transaction.receiver_account,
+            "risk_level": scoring["risk_level"].value,
+        },
+        "risk_score": scoring["fraud_score"],
     })
 
     return TransactionScore(
@@ -208,6 +257,18 @@ async def batch_score(
 
         ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
         scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+        flora_precheck = await evaluate_precheck(db, {
+            "tenant_id": tx_data.get("tenant_id"),
+            "source": "transaction",
+            "event_type": "transaction_precheck",
+            "correlation_id": ab_tx_id,
+            "payload": {
+                **tx_data,
+                "transaction_id": ab_tx_id,
+                "risk_level": scoring["risk_level"].value if hasattr(scoring["risk_level"], "value") else str(scoring["risk_level"]),
+            },
+            "risk_score": scoring["fraud_score"],
+        })
 
         transaction = Transaction(
             **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},
@@ -218,12 +279,18 @@ async def batch_score(
             fraud_reasons=scoring["fraud_reasons"],
             model_version=scoring["model_version"],
             processing_time_ms=scoring["processing_time_ms"],
-            status=TransactionStatus.FLAGGED if scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL) else TransactionStatus.APPROVED,
+            status=(
+                TransactionStatus.DECLINED
+                if flora_precheck.decision.action_type.value == "block"
+                else TransactionStatus.UNDER_REVIEW
+                if flora_precheck.decision.action_type.value == "hold"
+                else TransactionStatus.APPROVED
+            ),
         )
         db.add(transaction)
         await db.flush()
 
-        if scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
+        if flora_precheck.decision.action_type.value in {"hold", "block"} or scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
             high_risk_count += 1
             await create_fraud_alert(db, transaction, scoring)
 
@@ -237,6 +304,24 @@ async def batch_score(
             processing_time_ms=scoring["processing_time_ms"],
             recommended_action=scoring["recommended_action"],
         ))
+
+        await flora_runtime.publish({
+            "flora_prechecked": True,
+            "prechecked_action": flora_precheck.decision.action_type.value,
+            "tenant_id": transaction.tenant_id,
+            "source": "transaction",
+            "event_type": "transaction_scored",
+            "correlation_id": transaction.external_id or transaction.id,
+            "payload": {
+                "transaction_id": transaction.id,
+                "amount": transaction.amount,
+                "currency": transaction.currency,
+                "sender_account": transaction.sender_account,
+                "receiver_account": transaction.receiver_account,
+                "risk_level": scoring["risk_level"].value,
+            },
+            "risk_score": scoring["fraud_score"],
+        })
 
     await db.commit()
     total_ms = int((time.time() - start) * 1000)

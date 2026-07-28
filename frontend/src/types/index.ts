@@ -112,6 +112,140 @@ export interface DashboardOverview {
   avg_fraud_score_24h: number;
 }
 
+export type FloraDeploymentType = "normal" | "extension" | "api" | "embedded" | "agent";
+export type FloraDeploymentStatus = "active" | "degraded" | "inactive";
+export type FloraEnrollmentStatus = "active" | "revoked" | "expired";
+export type FloraAgentStatus = "online" | "offline" | "degraded";
+export type FloraActionType = "allow" | "review" | "hold" | "block" | "enrich" | "alert" | "escalate";
+export type FloraActionStatus = "pending" | "approved" | "executed" | "rejected" | "failed";
+
+export interface FloraPolicyVersion {
+  id: string;
+  version_tag: string;
+  rules: Record<string, unknown>;
+  thresholds?: Record<string, unknown> | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface FloraPolicy {
+  id: string;
+  tenant_id?: string | null;
+  name: string;
+  description?: string | null;
+  active_version_id?: string | null;
+  scope?: Record<string, unknown> | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  versions: FloraPolicyVersion[];
+}
+
+export interface FloraDeployment {
+  id: string;
+  tenant_id?: string | null;
+  name: string;
+  deployment_type: FloraDeploymentType;
+  status: FloraDeploymentStatus;
+  policy_id?: string | null;
+  model_bundle?: Record<string, unknown> | null;
+  config?: Record<string, unknown> | null;
+  last_seen_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloraEnrollmentToken {
+  id: string;
+  tenant_id?: string | null;
+  deployment_id?: string | null;
+  token: string;
+  label: string;
+  status: FloraEnrollmentStatus;
+  expires_at?: string | null;
+  metadata?: Record<string, unknown> | null;
+  redeemed_at?: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloraAgent {
+  id: string;
+  tenant_id?: string | null;
+  deployment_id?: string | null;
+  agent_key: string;
+  name: string;
+  agent_type: string;
+  status: FloraAgentStatus;
+  version?: string | null;
+  capabilities?: string[] | null;
+  config?: Record<string, unknown> | null;
+  health_score: number;
+  last_heartbeat_at?: string | null;
+  enrollment_token_id?: string | null;
+  enrolled_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FloraSignal {
+  id: string;
+  tenant_id?: string | null;
+  deployment_id?: string | null;
+  agent_id?: string | null;
+  source: string;
+  event_type: string;
+  correlation_id?: string | null;
+  payload: Record<string, unknown>;
+  risk_score: number;
+  status: string;
+  created_at: string;
+  processed_at?: string | null;
+}
+
+export interface FloraAction {
+  id: string;
+  signal_id?: string | null;
+  tenant_id?: string | null;
+  action_type: FloraActionType;
+  status: FloraActionStatus;
+  reason?: string | null;
+  target?: Record<string, unknown> | null;
+  action_metadata?: Record<string, unknown> | null;
+  executed_at?: string | null;
+  created_at: string;
+}
+
+export interface FloraAudit {
+  id: string;
+  action_id: string;
+  actor: string;
+  status: string;
+  message?: string | null;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface FloraDashboard {
+  status: string;
+  deployments: FloraDeployment[];
+  agents: FloraAgent[];
+  policies: FloraPolicy[];
+  recent_signals: FloraSignal[];
+  recent_actions: FloraAction[];
+  recent_audits: FloraAudit[];
+  counters: Record<string, number>;
+}
+
+export interface FloraAgentRegisterResponse {
+  id: string;
+  agent_key: string;
+  status: FloraAgentStatus;
+  message: string;
+  installer_hint?: string | null;
+}
+
 export interface FraudTrendPoint {
   date: string;
   total: number;

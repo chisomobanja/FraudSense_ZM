@@ -17,6 +17,7 @@ import {
   Search,
   Shield,
   Fingerprint,
+  Sprout,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { to: "/users", icon: Users, label: "Users" },
   { to: "/intelligence", icon: Search, label: "Intelligence" },
   { to: "/leads", icon: Fingerprint, label: "Lead Intel" },
+  { to: "/flora", icon: Sprout, label: "Flora" },
   { to: "/research", icon: BookOpen, label: "Research" },
   { to: "/community-ops", icon: Database, label: "Community Ops" },
   { to: "/campaigns", icon: Shield, label: "Campaigns" },
