@@ -154,5 +154,29 @@ class ModelManager:
             },
         }
 
+    def get_readiness(self) -> Dict[str, Any]:
+        return {
+            "fraud_classifier": fraud_classifier.is_loaded,
+            "anomaly_detector": anomaly_detector.is_loaded,
+            "behavioral_model": behavioral_model.is_loaded,
+            "graph_analyzer": graph_analyzer.is_loaded,
+            "enhanced_classifier": enhanced_classifier.is_loaded,
+            "autoencoder_detector": autoencoder_detector.is_loaded,
+            "advanced_graph_analyzer": advanced_graph_analyzer.is_loaded,
+            "knowledge_graph": knowledge_graph.is_loaded,
+        }
+
+    def validate_critical_readiness(self) -> None:
+        if not settings.is_strict_fraud_scoring:
+            return
+
+        readiness = self.get_readiness()
+        missing = [
+            name for name in ("fraud_classifier", "anomaly_detector", "behavioral_model", "graph_analyzer")
+            if not readiness.get(name)
+        ]
+        if missing:
+            raise RuntimeError(f"critical_models_not_loaded: {', '.join(missing)}")
+
 
 model_manager = ModelManager()

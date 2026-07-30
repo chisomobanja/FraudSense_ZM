@@ -120,6 +120,7 @@ class FraudScoringService:
         self._model_version = model_version
 
     async def score_transaction(self, transaction: Dict[str, Any]) -> Dict[str, Any]:
+        self._ensure_ready()
         start = time.time()
 
         features = self._dependencies.feature_extractor(transaction)
@@ -204,6 +205,25 @@ class FraudScoringService:
             "recommended_action": self._risk_policy.recommended_action(risk_level),
             "model_version": self._model_version,
         }
+
+    def _ensure_ready(self) -> None:
+        if not settings.is_strict_fraud_scoring:
+            return
+
+        missing = []
+        if not getattr(self._dependencies.classifier, "is_loaded", False):
+            missing.append("fraud_classifier")
+        if not getattr(self._dependencies.anomaly_detector, "is_loaded", False):
+            missing.append("anomaly_detector")
+        if not getattr(self._dependencies.behavioral_model, "is_loaded", False):
+            missing.append("behavioral_model")
+        if not getattr(self._dependencies.velocity_checker, "rules", None):
+            missing.append("velocity_engine")
+        if not getattr(self._dependencies.graph_scorer, "is_loaded", False):
+            missing.append("graph_analyzer")
+
+        if missing:
+            raise RuntimeError(f"critical_fraud_components_missing: {', '.join(missing)}")
 
     def _compute_autoencoder_score(self, features: Any) -> float:
         try:

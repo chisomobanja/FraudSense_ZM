@@ -11,6 +11,8 @@ _redis_client = None
 async def get_redis():
     global _redis_client
     if _redis_client is None:
+        if not settings.REDIS_URL and settings.is_strict_fraud_scoring:
+            raise RuntimeError("redis_not_configured")
         _redis_client = aioredis.from_url(
             settings.REDIS_URL,
             encoding="utf-8",
@@ -28,7 +30,9 @@ class VelocityEngine:
     async def check(self, account: str, amount: float, timestamp: float) -> Tuple[float, List[str]]:
         try:
             r = await get_redis()
-        except Exception:
+        except Exception as exc:
+            if settings.is_strict_fraud_scoring:
+                raise RuntimeError(f"velocity_engine_unavailable: {exc}") from exc
             return settings.VELOCITY_ENGINE_FAIL_SCORE, []
 
         max_score = 0.0

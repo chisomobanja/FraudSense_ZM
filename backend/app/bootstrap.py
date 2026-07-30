@@ -64,6 +64,7 @@ class StartupCoordinator:
                 await conn.run_sync(Base.metadata.create_all)
             os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
         model_manager.load_all()
+        model_manager.validate_critical_readiness()
         await seed_all()
         flora_runtime.start()
         # Write feature_stats.json after seed data is available
@@ -162,9 +163,10 @@ def create_app() -> FastAPI:
         from app.ml.drift_detector import drift_detector
         from app.ml.ab_testing import ab_testing
         return {
-            "status": "healthy",
+            "status": "healthy" if model_manager.loaded_at else "degraded",
             "version": settings.VERSION,
             "models_loaded": model_manager.loaded_at is not None,
+            "critical_models_ready": model_manager.get_readiness(),
             "data_drift_ready": drift_detector.is_ready(),
             "ab_testing_enabled": ab_testing.is_enabled(),
         }

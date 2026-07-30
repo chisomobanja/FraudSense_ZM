@@ -37,6 +37,7 @@ class FraudClassifier:
 
     def __init__(self):
         self.model: xgb.XGBClassifier = None
+        self.decision_threshold: float = 0.5
         self.is_loaded = False
 
     def load(self, path: str = None) -> bool:
@@ -53,7 +54,12 @@ class FraudClassifier:
         request_id = request_id_ctx.get()
         if os.path.exists(load_path):
             try:
-                self.model = joblib.load(load_path)
+                payload = joblib.load(load_path)
+                if isinstance(payload, dict) and "model" in payload:
+                    self.model = payload["model"]
+                    self.decision_threshold = float(payload.get("decision_threshold", 0.5))
+                else:
+                    self.model = payload
                 self.is_loaded = True
                 logger.info("fraud_classifier_loaded", path=load_path, request_id=request_id)
                 return True
@@ -65,7 +71,7 @@ class FraudClassifier:
         """Persist the current model to disk."""
         save_path = path or MODEL_PATH
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
-        joblib.dump(self.model, save_path)
+        joblib.dump({"model": self.model, "decision_threshold": self.decision_threshold}, save_path)
         logger.info("fraud_classifier_saved", path=save_path)
 
     def train(self, X: np.ndarray, y: np.ndarray) -> dict:
@@ -114,12 +120,24 @@ class FraudClassifier:
 
         y_pred = self.model.predict(X_val)
         y_prob = self.model.predict_proba(X_val)[:, 1]
+        thresholds = np.linspace(0.05, 0.95, 19)
+        best_threshold = 0.5
+        best_f1 = -1.0
+        for threshold in thresholds:
+            threshold_pred = (y_prob >= threshold).astype(int)
+            threshold_f1 = f1_score(y_val, threshold_pred, zero_division=0)
+            if threshold_f1 > best_f1:
+                best_f1 = float(threshold_f1)
+                best_threshold = float(threshold)
+        self.decision_threshold = best_threshold
 
         metrics = {
             "precision": float(precision_score(y_val, y_pred, zero_division=0)),
             "recall": float(recall_score(y_val, y_pred, zero_division=0)),
             "f1": float(f1_score(y_val, y_pred, zero_division=0)),
             "auc": float(roc_auc_score(y_val, y_prob)),
+            "decision_threshold": self.decision_threshold,
+            "best_validation_f1": best_f1,
         }
 
         os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
@@ -149,6 +167,8 @@ class FraudClassifier:
         prob = float(self.model.predict_proba(features)[0, 1])
 
         reasons = self._explain(transaction, features[0], prob)
+        if prob >= self.decision_threshold:
+            reasons.insert(0, f"Classifier exceeded tuned threshold ({self.decision_threshold:.2f})")
         return prob, reasons
 
     def predict_batch(self, transactions: list) -> List[Tuple[float, List[str]]]:

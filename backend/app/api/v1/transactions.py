@@ -92,7 +92,13 @@ async def score_single_transaction(
     tx_data["_gap_flags"] = gap_flags
 
     ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
-    scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+    try:
+        scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
     flora_precheck = await evaluate_precheck(db, {
         "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
         "source": "transaction",
@@ -256,7 +262,13 @@ async def batch_score(
         tx_data["_gap_flags"] = gap_flags
 
         ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
-        scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+        try:
+            scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
         flora_precheck = await evaluate_precheck(db, {
             "tenant_id": tx_data.get("tenant_id"),
             "source": "transaction",

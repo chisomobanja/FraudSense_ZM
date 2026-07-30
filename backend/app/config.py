@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     BEHAVIORAL_MODEL_FAIL_SCORE: float = 0.0
     VELOCITY_ENGINE_FAIL_SCORE: float = 0.0
     GRAPH_ANALYZER_FAIL_SCORE: float = 0.0
+    STRICT_FRAUD_SCORING: Optional[bool] = None
 
     # Scoring engine weights (must sum to 1.0)
     SCORE_WEIGHT_CLASSIFIER: float = 0.35
@@ -148,6 +149,12 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+
+    @property
+    def is_strict_fraud_scoring(self) -> bool:
+        if self.ENVIRONMENT.lower() == "development":
+            return bool(self.STRICT_FRAUD_SCORING)
+        return True if self.STRICT_FRAUD_SCORING is None else bool(self.STRICT_FRAUD_SCORING)
 
 
 settings = Settings()
