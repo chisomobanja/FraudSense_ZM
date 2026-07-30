@@ -116,15 +116,23 @@ def extract_features(transaction: Dict[str, Any], historical_stats: Dict[str, An
 
     # Use transaction timestamp if available, fall back to server time
     tx_ts = transaction.get("timestamp")
-    if tx_ts:
-        if isinstance(tx_ts, (int, float)):
-            dt = datetime.fromtimestamp(tx_ts)
-        elif isinstance(tx_ts, str):
-            dt = datetime.fromisoformat(tx_ts)
-        else:
-            dt = tx_ts
-    else:
+    if tx_ts is None or tx_ts == "":
         dt = datetime.utcnow()
+    else:
+        try:
+            if isinstance(tx_ts, (int, float, np.integer, np.floating)):
+                dt = datetime.fromtimestamp(float(tx_ts))
+            elif isinstance(tx_ts, str):
+                ts_text = tx_ts.strip()
+                try:
+                    numeric_ts = float(ts_text)
+                    dt = datetime.fromtimestamp(numeric_ts)
+                except ValueError:
+                    dt = datetime.fromisoformat(ts_text)
+            else:
+                dt = tx_ts
+        except Exception:
+            dt = datetime.utcnow()
 
     hour = dt.hour
     dow = dt.weekday()
