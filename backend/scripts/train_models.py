@@ -614,6 +614,9 @@ import shutil
 shutil.copy2(NEW_CLASSIFIER_PATH, CLASSIFIER_PATH)
 shutil.copy2(NEW_ANOMALY_PATH, ANOMALY_PATH)
 shutil.copy2(NEW_BEHAVIORAL_PATH, BEHAVIORAL_PATH)
+canonical_scaler_src = NEW_ANOMALY_PATH.replace(".pkl", "_scaler.pkl")
+if os.path.exists(canonical_scaler_src):
+    shutil.copy2(canonical_scaler_src, os.path.join(MODEL_DIR, "anomaly_scaler.pkl"))
 
 # ── Save metrics + Manifest ───────────────────────────────────────────────────
 real_samples = n_total if training_mode == "real_data_only" else 0
@@ -692,6 +695,19 @@ keep_files.add("metrics.json")
 keep_files.add("history.json")
 keep_files.add("feature_stats.json")
 keep_files.add("training.lock")
+
+# Canonical model files (loaded by the backend when no manifest is present)
+keep_files.update([
+    os.path.basename(CLASSIFIER_PATH),
+    os.path.basename(ANOMALY_PATH),
+    "anomaly_scaler.pkl",
+    os.path.basename(BEHAVIORAL_PATH),
+    # Enhanced classifier sub-models
+    "random_forest.pkl",
+    "lightgbm_classifier.pkl",
+    "neural_network.pkl",
+    "neural_network_scaler.pkl",
+])
 
 for filename in os.listdir(MODEL_DIR):
     if filename not in keep_files and filename.endswith(".pkl"):

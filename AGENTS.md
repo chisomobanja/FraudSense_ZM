@@ -188,6 +188,8 @@ FraudSense will build a structured fraud technique taxonomy modeled after MITRE 
 - [x] `backend/app/ml/ab_testing.py` — A/B testing for model rollout (traffic splitting, auto-promote/rollback)
 - [x] `backend/app/ml/model_versioning.py` — Git LFS integration, version snapshots, rollback support
 - [x] `colab/FraudSense_Production_Training.ipynb` — End-to-end notebook: loads 4 Kaggle datasets, trains all 9 models, generates metrics + drift baseline + A/B config
+- [x] `colab/FraudSense_PaySim_Training.ipynb` — PaySim dataset (`PS_20174392719_1491204439457_log.csv`) training from Google Drive: balanced sampling (all fraud + sampled legit), PaySim→FraudSense mapping (type→merchant category, step→timestamp), trains all 9 models, drift baseline, A/B config, holdout evaluation, zip export to Drive
+- [x] `train_models.py` cleanup fixed — canonical pkls (fraud_classifier/anomaly_detector/anomaly_scaler/behavioral_model) + ensemble sub-models (random_forest/lightgbm_classifier/neural_network) are no longer deleted after training
 - [x] API endpoints: `GET /api/v1/models/drift/status`, `POST /api/v1/models/drift/check`, `GET /api/v1/models/ab-testing/status`, `POST /api/v1/models/ab-testing/set-challenger`, `POST /api/v1/models/ab-testing/evaluate`, `GET /api/v1/models/versions`
 - [x] Retrain pipeline now creates model snapshots before overwriting (`snapshot_current_models`)
 - [x] Health endpoint reports drift readiness and A/B testing status
