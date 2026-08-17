@@ -384,3 +384,6 @@ class FloraGroupMemberCreate(BaseModel):
 
 class FloraGroupPolicyAssign(BaseModel):
     policy_id: str
+
+
+FloraDashboard.model_rebuild()

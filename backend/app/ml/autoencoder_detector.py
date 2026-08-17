@@ -34,6 +34,10 @@ class AutoencoderDetector:
     def load(self) -> bool:
         if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
             try:
+                import sys
+                if 'PCAReconstructor' not in dir(sys.modules.get('__main__', {})):
+                    import __main__
+                    __main__.PCAReconstructor = PCAReconstructor
                 data = joblib.load(MODEL_PATH)
                 self.model = data.get("model")
                 self.threshold = data.get("threshold", 0.5)

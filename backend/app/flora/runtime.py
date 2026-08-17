@@ -108,7 +108,7 @@ class FloraRuntime:
                 "agents": len(agents),
                 "online_agents": sum(1 for a in agents if a.status == FloraAgentStatus.ONLINE),
                 "devices": len(devices),
-                "online_devices": sum(1 for d in devices if d.last_seen_at and (datetime.now(timezone.utc) - d.last_seen_at).total_seconds() < 300),
+                "online_devices": sum(1 for d in devices if d.last_seen_at and (datetime.now(timezone.utc).replace(tzinfo=None) - d.last_seen_at).total_seconds() < 300),
                 "groups": len(groups),
                 "signals_24h": await self._count_since(db, FloraSignal, 24, tenant_id=tenant_id),
                 "actions_24h": await self._count_since(db, FloraAction, 24, tenant_id=tenant_id),
@@ -304,7 +304,7 @@ class FloraRuntime:
         self._last_status = "healthy"
 
     async def _count_since(self, db, model, hours: int, tenant_id: str | None = None) -> int:
-        since = datetime.now(timezone.utc) - timedelta(hours=hours)
+        since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=hours)
         query = select(func.count()).select_from(model).where(model.created_at >= since)
         if tenant_id and hasattr(model, "tenant_id"):
             query = query.where(model.tenant_id == tenant_id)

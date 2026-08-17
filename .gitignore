@@ -55,3 +55,4 @@ datasets/.~*.csv#
 
 # Retrain notebook output
 retrain_output/
+trained_models/paysim_dataset.csv
