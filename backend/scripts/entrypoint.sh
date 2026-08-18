@@ -17,4 +17,4 @@ echo "==> Training ML models (if not cached)..."
 python scripts/train_models.py
 
 echo "==> Starting FraudSense API..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --loop asyncio
+exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --loop asyncio
