@@ -13,6 +13,7 @@ from app.ml.knowledge_graph import knowledge_graph
 from app.ml.drift_detector import drift_detector
 from app.ml.ab_testing import ab_testing
 from app.ml.model_versioning import rotate_snapshots
+from app.config import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -36,16 +37,16 @@ class ModelManager:
         ano_name = manifest.get("anomaly_detector", "anomaly_detector.pkl")
         beh_name = manifest.get("behavioral_model", "behavioral_model.pkl")
 
-        success = True
-        if not fraud_classifier.load(os.path.join(os.path.dirname(METRICS_PATH), clf_name)):
+        required = {}
+        required["fraud_classifier"] = fraud_classifier.load(os.path.join(os.path.dirname(METRICS_PATH), clf_name))
+        if not required["fraud_classifier"]:
             logger.warning("fraud_classifier not found")
-            success = False
-        if not anomaly_detector.load(os.path.join(os.path.dirname(METRICS_PATH), ano_name)):
+        required["anomaly_detector"] = anomaly_detector.load(os.path.join(os.path.dirname(METRICS_PATH), ano_name))
+        if not required["anomaly_detector"]:
             logger.warning("anomaly_detector not found")
-            success = False
-        
-        behavioral_model.load(os.path.join(os.path.dirname(METRICS_PATH), beh_name))
-        graph_analyzer.load()
+
+        required["behavioral_model"] = behavioral_model.load(os.path.join(os.path.dirname(METRICS_PATH), beh_name))
+        required["graph_analyzer"] = graph_analyzer.load()
         enhanced_classifier.load()
         autoencoder_detector.load()
         advanced_graph_analyzer.load()
@@ -53,7 +54,10 @@ class ModelManager:
 
         self.loaded_at = datetime.utcnow().isoformat()
         self.last_updated_on_disk = self.metrics.get("last_updated")
-        return success
+        missing = [name for name, loaded in required.items() if not loaded]
+        if missing:
+            logger.error("critical_models_not_loaded", missing=missing)
+        return not missing
 
     def check_for_updates(self):
         if not os.path.exists(METRICS_PATH):

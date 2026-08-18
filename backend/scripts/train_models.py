@@ -29,7 +29,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.config import settings
-from app.ml.feature_engineering import extract_features, compute_historical_stats, save_feature_stats
+from app.ml.feature_engineering import FEATURE_NAMES, extract_features, compute_historical_stats, save_feature_stats
 from app.ml.enhanced_classifier import enhanced_classifier
 
 import fcntl
@@ -269,6 +269,10 @@ def read_csv_with_mapping(csv_path: str, column_map: dict, sample_limit: int = N
 # ── Argument parsing ──────────────────────────────────────────────────────────
 parser = argparse.ArgumentParser()
 parser.add_argument("--csv", type=str, default=None, help="Path to CSV file")
+parser.add_argument("--graph-csv", type=str, default=None,
+                    help="Optional separate CSV used to build graph models")
+parser.add_argument("--calibration-csv", type=str, default=None,
+                    help="Natural-prevalence CSV used to tune the classifier threshold")
 parser.add_argument("--dataset-type", type=str, default="auto",
                     choices=["auto", "basic_tx", "archive11", "synthetic", "onlinefraud", "creditcard", "custom"],
                     help="Preset dataset format")
@@ -522,6 +526,35 @@ else:
     print("  Skipping classifier training (need both fraud and legit samples).")
     metrics = {"precision": 0, "recall": 0, "f1": 0, "auc": 0}
 
+# Tune the deployed threshold on a separate, natural-prevalence time window.
+if args.calibration_csv and fraud_classifier.model is not None:
+    from sklearn.metrics import precision_recall_curve
+
+    print(f"==> Calibrating decision threshold from {args.calibration_csv}...")
+    calibration_transactions, calibration_labels = read_csv_with_mapping(
+        args.calibration_csv, column_map, None
+    )
+    calibration_y = np.asarray(calibration_labels, dtype=np.int8)
+    if len(np.unique(calibration_y)) < 2:
+        raise ValueError("Calibration dataset must contain both fraud and legitimate rows")
+    calibration_X = np.asarray([
+        extract_features(tx, historical_stats) for tx in calibration_transactions
+    ], dtype=np.float32)
+    calibration_prob = fraud_classifier.model.predict_proba(calibration_X)[:, 1]
+    precision, recall, thresholds = precision_recall_curve(calibration_y, calibration_prob)
+    target_recall = 0.80
+    candidates = np.flatnonzero(recall[:-1] >= target_recall)
+    if len(candidates):
+        best = candidates[np.argmax(precision[:-1][candidates])]
+        fraud_classifier.decision_threshold = float(thresholds[best])
+        metrics["decision_threshold"] = fraud_classifier.decision_threshold
+        metrics["calibration_precision"] = float(precision[best])
+        metrics["calibration_recall"] = float(recall[best])
+        metrics["calibration_samples"] = int(len(calibration_y))
+        metrics["calibration_fraud_rate"] = float(calibration_y.mean())
+        print(f"  Threshold={fraud_classifier.decision_threshold:.6f}, "
+              f"precision={precision[best]:.3f}, recall={recall[best]:.3f}")
+
 # ── Train Isolation Forest anomaly detector ───────────────────────────────────
 print("==> Training Isolation Forest anomaly detector...")
 from app.ml.anomaly_detector import anomaly_detector
@@ -568,7 +601,15 @@ advanced_graph_analyzer.graph.clear()
 from app.ml.knowledge_graph import KnowledgeGraph
 fresh_knowledge_graph = KnowledgeGraph()
 
-for i, tx in enumerate(transactions):
+graph_transactions = transactions
+graph_labels = labels
+if args.graph_csv:
+    print(f"  Loading separate graph dataset: {args.graph_csv}")
+    graph_transactions, graph_labels = read_csv_with_mapping(
+        args.graph_csv, column_map, None
+    )
+
+for i, tx in enumerate(graph_transactions):
     sender = tx.get("sender_account", f"sender_{i}")
     receiver = tx.get("receiver_account", f"receiver_{i}")
     amount = float(tx.get("amount", 0))
@@ -577,8 +618,8 @@ for i, tx in enumerate(transactions):
     graph_analyzer.add_transaction(sender, receiver, amount, tx_id)
     advanced_graph_analyzer.add_relationship(sender, receiver, weight=min(amount / 1000, 10), relationship_type="transaction")
 
-    fresh_knowledge_graph.add_node(sender, "account", label=sender[:12], risk_score=0.5 if labels[i] else 0.0)
-    fresh_knowledge_graph.add_node(receiver, "account", label=receiver[:12], risk_score=0.5 if labels[i] else 0.0)
+    fresh_knowledge_graph.add_node(sender, "account", label=sender[:12], risk_score=0.5 if graph_labels[i] else 0.0)
+    fresh_knowledge_graph.add_node(receiver, "account", label=receiver[:12], risk_score=0.5 if graph_labels[i] else 0.0)
     fresh_knowledge_graph.add_edge(sender, receiver, "transferred_to", weight=min(amount / 1000, 10))
 
 graph_analyzer.save()
@@ -615,8 +656,10 @@ shutil.copy2(NEW_CLASSIFIER_PATH, CLASSIFIER_PATH)
 shutil.copy2(NEW_ANOMALY_PATH, ANOMALY_PATH)
 shutil.copy2(NEW_BEHAVIORAL_PATH, BEHAVIORAL_PATH)
 canonical_scaler_src = NEW_ANOMALY_PATH.replace(".pkl", "_scaler.pkl")
-if os.path.exists(canonical_scaler_src):
-    shutil.copy2(canonical_scaler_src, os.path.join(MODEL_DIR, "anomaly_scaler.pkl"))
+canonical_scaler_dst = os.path.join(MODEL_DIR, "anomaly_scaler.pkl")
+if not os.path.isfile(canonical_scaler_src):
+    raise FileNotFoundError(f"Timestamped anomaly scaler was not created: {canonical_scaler_src}")
+shutil.copy2(canonical_scaler_src, canonical_scaler_dst)
 
 # ── Save metrics + Manifest ───────────────────────────────────────────────────
 real_samples = n_total if training_mode == "real_data_only" else 0
@@ -629,7 +672,22 @@ all_metrics = {
     "manifest": {
         "fraud_classifier": NEW_CLASSIFIER_NAME,
         "anomaly_detector": NEW_ANOMALY_NAME,
+        "anomaly_scaler": NEW_ANOMALY_NAME.replace(".pkl", "_scaler.pkl"),
         "behavioral_model": NEW_BEHAVIORAL_NAME,
+        "random_forest": "random_forest.pkl",
+        "lightgbm": "lightgbm_classifier.pkl",
+        "neural_network_keras": "neural_network.keras",
+        "neural_network_mlp": "neural_network_mlp.pkl",
+        "neural_network_scaler": "neural_network_scaler.pkl",
+        "autoencoder": "autoencoder.pkl",
+        "autoencoder_scaler": "autoencoder_scaler.pkl",
+        "fraud_graph": "fraud_graph.pkl",
+        "advanced_graph": "advanced_graph.pkl",
+        "knowledge_graph": "knowledge_graph.pkl",
+    },
+    "feature_contract": {
+        "feature_count": int(X.shape[1]),
+        "feature_names": list(FEATURE_NAMES),
     },
     "fraud_classifier": metrics,
     "anomaly_detector": anon_metrics,
@@ -678,6 +736,23 @@ history.insert(0, {
 })
 history = history[:10]
 
+# Record hashes for every manifest artifact that was actually produced. Optional
+# TensorFlow/sklearn alternatives may legitimately be absent.
+import hashlib
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+all_metrics["checksums"] = {
+    filename: file_sha256(os.path.join(MODEL_DIR, filename))
+    for filename in set(all_metrics["manifest"].values())
+    if os.path.isfile(os.path.join(MODEL_DIR, filename))
+}
+
 with open(HISTORY_PATH, "w") as f:
     json.dump(history, f, indent=2)
 
@@ -696,17 +771,27 @@ keep_files.add("history.json")
 keep_files.add("feature_stats.json")
 keep_files.add("training.lock")
 
-# Canonical model files (loaded by the backend when no manifest is present)
+# Canonical and auxiliary artifacts are loaded directly by production modules,
+# rather than through the timestamped manifest entries.
 keep_files.update([
     os.path.basename(CLASSIFIER_PATH),
     os.path.basename(ANOMALY_PATH),
     "anomaly_scaler.pkl",
     os.path.basename(BEHAVIORAL_PATH),
-    # Enhanced classifier sub-models
     "random_forest.pkl",
     "lightgbm_classifier.pkl",
-    "neural_network.pkl",
+    "neural_network.keras",
+    "neural_network_mlp.pkl",
     "neural_network_scaler.pkl",
+    "autoencoder.pkl",
+    "autoencoder_scaler.pkl",
+    "fraud_graph.pkl",
+    "advanced_graph.pkl",
+    "knowledge_graph.pkl",
+    "node_embeddings.npy",
+    "drift_baseline.json",
+    "ab_test_config.json",
+    "ensemble_weights.json",
 ])
 
 for filename in os.listdir(MODEL_DIR):

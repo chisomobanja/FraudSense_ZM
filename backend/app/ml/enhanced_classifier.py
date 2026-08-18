@@ -13,6 +13,7 @@ RF_PATH = os.path.join(MODEL_DIR, "random_forest.pkl")
 LGB_PATH = os.path.join(MODEL_DIR, "lightgbm_classifier.pkl")
 NN_PATH = os.path.join(MODEL_DIR, "neural_network.keras")
 NN_SCALER_PATH = os.path.join(MODEL_DIR, "neural_network_scaler.pkl")
+NN_MLP_PATH = os.path.join(MODEL_DIR, "neural_network_mlp.pkl")
 ENSEMBLE_WEIGHTS_PATH = os.path.join(MODEL_DIR, "ensemble_weights.json")
 
 DEFAULT_ENSEMBLE_WEIGHTS = {
@@ -74,11 +75,16 @@ class EnhancedClassifier:
             logger.warning("lightgbm_load_failed", error=str(e))
 
         try:
-            from tensorflow import keras
             if os.path.exists(NN_PATH) and os.path.exists(NN_SCALER_PATH):
+                from tensorflow import keras
                 self.neural_network = keras.models.load_model(NN_PATH)
                 self.nn_scaler = joblib.load(NN_SCALER_PATH)
                 logger.info("neural_network_loaded")
+                success = True
+            elif os.path.exists(NN_MLP_PATH) and os.path.exists(NN_SCALER_PATH):
+                self.neural_network = joblib.load(NN_MLP_PATH)
+                self.nn_scaler = joblib.load(NN_SCALER_PATH)
+                logger.info("neural_network_mlp_loaded")
                 success = True
         except Exception as e:
             logger.warning("neural_network_load_failed", error=str(e))
@@ -262,7 +268,7 @@ class EnhancedClassifier:
             "auc": float(roc_auc_score(y_val, y_prob)),
         }
         os.makedirs(MODEL_DIR, exist_ok=True)
-        joblib.dump(self.neural_network, os.path.join(MODEL_DIR, "neural_network_mlp.pkl"))
+        joblib.dump(self.neural_network, NN_MLP_PATH)
         joblib.dump(self.nn_scaler, NN_SCALER_PATH)
         logger.info("mlp_classifier_trained", metrics=metrics)
         return metrics
