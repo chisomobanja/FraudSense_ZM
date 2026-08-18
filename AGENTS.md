@@ -189,6 +189,7 @@ FraudSense will build a structured fraud technique taxonomy modeled after MITRE 
 - [x] `backend/app/ml/model_versioning.py` — Git LFS integration, version snapshots, rollback support
 - [x] `colab/FraudSense_Production_Training.ipynb` — End-to-end notebook: loads 4 Kaggle datasets, trains all 9 models, generates metrics + drift baseline + A/B config
 - [x] `colab/FraudSense_PaySim_Colab_Training_v3.ipynb` — PaySim dataset (`PS_20174392719_1491204439457_log.csv`) training from Google Drive: ABI-safe pinned setup with one-time runtime restart, chronological train/calibration/holdout windows, broader graph sample, production-compatible artifacts, bundle validation, and zip export to Drive
+- [x] `colab/FraudSense_PaySim_Operational_Training_v4.ipynb` — operational successor to v3; adds an alert-budget threshold policy (maximum 50 alerts per 10K, preferred precision at least 10%) while retaining v3 as a reference
 - [x] `train_models.py` cleanup fixed — canonical pkls (fraud_classifier/anomaly_detector/anomaly_scaler/behavioral_model) + ensemble sub-models (random_forest/lightgbm_classifier/neural_network) are no longer deleted after training
 - [x] API endpoints: `GET /api/v1/models/drift/status`, `POST /api/v1/models/drift/check`, `GET /api/v1/models/ab-testing/status`, `POST /api/v1/models/ab-testing/set-challenger`, `POST /api/v1/models/ab-testing/evaluate`, `GET /api/v1/models/versions`
 - [x] Retrain pipeline now creates model snapshots before overwriting (`snapshot_current_models`)

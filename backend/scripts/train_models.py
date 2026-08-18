@@ -273,6 +273,15 @@ parser.add_argument("--graph-csv", type=str, default=None,
                     help="Optional separate CSV used to build graph models")
 parser.add_argument("--calibration-csv", type=str, default=None,
                     help="Natural-prevalence CSV used to tune the classifier threshold")
+parser.add_argument("--max-alerts-per-10000", type=float, default=50.0,
+                    help="Maximum classifier alerts per 10,000 calibration transactions")
+parser.add_argument("--min-calibration-precision", type=float, default=0.10,
+                    help="Minimum preferred precision when selecting the deployed threshold")
+parser.add_argument("--threshold-policy", choices=["operational", "recall"],
+                    default="operational",
+                    help="Operational alert-budget policy or legacy recall-first calibration")
+parser.add_argument("--target-recall", type=float, default=0.80,
+                    help="Target recall used by the legacy recall-first policy")
 parser.add_argument("--dataset-type", type=str, default="auto",
                     choices=["auto", "basic_tx", "archive11", "synthetic", "onlinefraud", "creditcard", "custom"],
                     help="Preset dataset format")
@@ -281,6 +290,12 @@ parser.add_argument("--column-map", type=str, default=None,
 parser.add_argument("--force", action="store_true", help="Retrain even if models exist")
 parser.add_argument("--sample", type=int, default=None, help="Limit to N rows for quick testing")
 args = parser.parse_args()
+if not 0 < args.max_alerts_per_10000 <= 10000:
+    parser.error("--max-alerts-per-10000 must be between 0 and 10000")
+if not 0 <= args.min_calibration_precision <= 1:
+    parser.error("--min-calibration-precision must be between 0 and 1")
+if not 0 < args.target_recall <= 1:
+    parser.error("--target-recall must be between 0 and 1")
 
 ALL_EXIST = all(os.path.exists(p) for p in [CLASSIFIER_PATH, ANOMALY_PATH, BEHAVIORAL_PATH])
 if ALL_EXIST and not args.force:
@@ -542,18 +557,62 @@ if args.calibration_csv and fraud_classifier.model is not None:
     ], dtype=np.float32)
     calibration_prob = fraud_classifier.model.predict_proba(calibration_X)[:, 1]
     precision, recall, thresholds = precision_recall_curve(calibration_y, calibration_prob)
-    target_recall = 0.80
-    candidates = np.flatnonzero(recall[:-1] >= target_recall)
-    if len(candidates):
-        best = candidates[np.argmax(precision[:-1][candidates])]
-        fraud_classifier.decision_threshold = float(thresholds[best])
-        metrics["decision_threshold"] = fraud_classifier.decision_threshold
-        metrics["calibration_precision"] = float(precision[best])
-        metrics["calibration_recall"] = float(recall[best])
-        metrics["calibration_samples"] = int(len(calibration_y))
-        metrics["calibration_fraud_rate"] = float(calibration_y.mean())
-        print(f"  Threshold={fraud_classifier.decision_threshold:.6f}, "
-              f"precision={precision[best]:.3f}, recall={recall[best]:.3f}")
+    curve_precision = precision[:-1]
+    curve_recall = recall[:-1]
+    positives = int(calibration_y.sum())
+    predicted_positive = np.divide(
+        curve_recall * positives,
+        curve_precision,
+        out=np.full_like(curve_precision, np.inf, dtype=float),
+        where=curve_precision > 0,
+    )
+    alerts_per_10000 = predicted_positive / len(calibration_y) * 10000.0
+
+    policy_fallback = False
+    if args.threshold_policy == "recall":
+        recall_candidates = np.flatnonzero(curve_recall >= args.target_recall)
+        if not len(recall_candidates):
+            raise ValueError("No classifier threshold satisfies the target recall")
+        best = recall_candidates[np.argmax(curve_precision[recall_candidates])]
+    else:
+        within_budget = alerts_per_10000 <= args.max_alerts_per_10000
+        preferred = np.flatnonzero(
+            within_budget & (curve_precision >= args.min_calibration_precision)
+        )
+        if len(preferred):
+            # Maximize recall; use precision as the tie-breaker.
+            order = np.lexsort((curve_precision[preferred], curve_recall[preferred]))
+            best = preferred[order[-1]]
+        else:
+            budget_candidates = np.flatnonzero(within_budget)
+            if not len(budget_candidates):
+                raise ValueError("No classifier threshold satisfies the configured alert budget")
+            policy_fallback = True
+            f1 = np.divide(
+                2 * curve_precision * curve_recall,
+                curve_precision + curve_recall,
+                out=np.zeros_like(curve_precision),
+                where=(curve_precision + curve_recall) > 0,
+            )
+            best = budget_candidates[np.argmax(f1[budget_candidates])]
+
+    fraud_classifier.decision_threshold = float(thresholds[best])
+    metrics["decision_threshold"] = fraud_classifier.decision_threshold
+    metrics["calibration_precision"] = float(curve_precision[best])
+    metrics["calibration_recall"] = float(curve_recall[best])
+    metrics["calibration_alerts_per_10000"] = float(alerts_per_10000[best])
+    metrics["calibration_samples"] = int(len(calibration_y))
+    metrics["calibration_fraud_rate"] = float(calibration_y.mean())
+    metrics["threshold_policy"] = {
+        "name": args.threshold_policy,
+        "max_alerts_per_10000": float(args.max_alerts_per_10000),
+        "min_precision": float(args.min_calibration_precision),
+        "target_recall": float(args.target_recall),
+        "fallback_used": policy_fallback,
+    }
+    print(f"  Threshold={fraud_classifier.decision_threshold:.6f}, "
+          f"precision={curve_precision[best]:.3f}, recall={curve_recall[best]:.3f}, "
+          f"alerts/10K={alerts_per_10000[best]:.1f}")
 
 # ── Train Isolation Forest anomaly detector ───────────────────────────────────
 print("==> Training Isolation Forest anomaly detector...")
