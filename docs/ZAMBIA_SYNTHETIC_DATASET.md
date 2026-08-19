@@ -1,0 +1,84 @@
+# FraudSense Zambia Synthetic Dataset v1
+
+## What it is
+
+This generator creates fictional Zambian mobile-money transactions for development, integration testing and shadow-policy experiments. Every row is marked `synthetic=1`. No real phone number, customer record, KYC record, complaint, provider fraud report or leaked dataset is used.
+
+The dataset is structurally similar to PaySim, with compatible balance and account columns, but adds FraudSense fields such as provider, payment method, location, device, FZ-TXXX technique, scenario and provenance.
+
+## Public basis
+
+Scenario design is informed by these public sources:
+
+- [Bank of Zambia Electronic Money Issuance Directives 2023](https://www.boz.zm/Directive202307ElectronicMoneyIssuance2023.pdf) — fraud monitoring, investigation, reporting and corrective-control expectations.
+- [Bank of Zambia National Payment Systems Vision and Strategy 2023–2027](https://www.boz.zm/National_Payment_Systems_Vision_Strategy_2023_2027.pdf) — fraud prevention, cyber resilience, KYC and industry information sharing.
+- [Bank of Zambia 2024 National Payment Systems report](https://www.boz.zm/2024NPSAnnualReport.pdf) — market and payment-system context.
+- [ZICTA ICT statistics](https://www.zicta.zm/ict-statistics/report) — public communications-market context.
+- [GSMA Mobile Money Fraud Typologies and Mitigation Strategies](https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/gsma_resources/mobile-money-fraud-typologies-and-mitigation-strategies/) — public mobile-money fraud typologies.
+
+The scenario weights and distributions are engineering assumptions. They are not estimates of Zambia's true fraud prevalence.
+
+## Included scenarios
+
+| Scenario | Technique | Synthetic behavior |
+|---|---|---|
+| Account takeover | FZ-T001 | New device, night activity, proxy/VPN and transfer to mule |
+| Velocity breach | FZ-T010 | Closely timed transfers sharing a sender |
+| Structuring | FZ-T011 | Repeated sub-threshold transfers to a mule |
+| Micro probe | FZ-T013 | Sub-K5 test payments |
+| Money mule ring | FZ-T031 | Repeated transfers around a mule pool |
+| Impersonation | FZ-T040 | Victim-to-collector transfer |
+| Fake loan fee | FZ-T042 | Repeated upfront-fee amounts |
+| Investment collection | FZ-T043 | Many-to-one round-value collection |
+| Cash-out | FZ-T052 | Mule-to-cash-out endpoint withdrawal |
+| Agent wallet layering | FZ-T054 | Transfers through intermediate mule wallets |
+
+## Generate it
+
+From `backend/`:
+
+```bash
+python scripts/generate_zambia_synthetic.py \
+  --rows 100000 \
+  --fraud-rate 0.01 \
+  --days 180 \
+  --seed 260 \
+  --output-dir ../data/zambia_synthetic
+```
+
+Outputs:
+
+- `zambia_synthetic_all.csv`
+- `zambia_synthetic_train.csv` — earliest 70%
+- `zambia_synthetic_calibration.csv` — next 15%
+- `zambia_synthetic_holdout.csv` — latest 15%
+- `manifest.json` — seed, period, counts, scenarios and limitations
+
+The same arguments and seed produce the same rows.
+
+## Train FraudSense
+
+The production trainer auto-detects this schema:
+
+```bash
+python scripts/train_models.py \
+  --csv ../data/zambia_synthetic/zambia_synthetic_train.csv \
+  --graph-csv ../data/zambia_synthetic/zambia_synthetic_train.csv \
+  --calibration-csv ../data/zambia_synthetic/zambia_synthetic_calibration.csv \
+  --dataset-type zambia_synthetic \
+  --threshold-policy operational \
+  --force
+```
+
+Always evaluate once on `zambia_synthetic_holdout.csv`. Do not tune a threshold against the holdout.
+
+## Safety boundary
+
+Good synthetic performance demonstrates that the software can recognize the patterns the generator encoded. It does not prove those patterns occur at the assumed rate in Zambia, nor that the model will achieve 70% precision on real traffic.
+
+Therefore:
+
+- Use the data for code completion, model plumbing, scenario coverage and demonstrations.
+- Keep production auto-blocking disabled.
+- Label all dashboards and model cards trained from this data as synthetic.
+- Replace assumptions with authorized, representative outcome data when it becomes available.

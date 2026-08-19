@@ -118,6 +118,21 @@ COLUMN_MAP_PRESETS = {
         "is_proxy": None,
         "currency": None,
     },
+    "zambia_synthetic": {
+        "amount": "amount",
+        "sender_account": "nameOrig",
+        "receiver_account": "nameDest",
+        "is_fraud": "isFraud",
+        "timestamp": "timestamp",
+        "merchant_category": "merchant_category",
+        "provider": "provider",
+        "payment_method": "payment_method",
+        "location_country": None,
+        "location_city": "location_city",
+        "is_vpn": "is_vpn",
+        "is_proxy": "is_proxy",
+        "currency": "currency",
+    },
     "creditcard": {
         "amount": "Amount",
         "is_fraud": "Class",
@@ -140,6 +155,7 @@ DATASET_SIGNATURES = {
     "archive11": {"account_id", "merchant_category", "mcc_code", "card_present", "is_fraud"},
     "synthetic": {"user_id", "transaction_type", "device_risk_score", "is_fraud"},
     "onlinefraud": {"nameOrig", "nameDest", "oldbalanceOrg", "newbalanceDest", "isFraud"},
+    "zambia_synthetic": {"transaction_id", "technique_id", "scenario", "synthetic", "isFraud"},
     "creditcard": {"V1", "Amount", "Class"},
 }
 
@@ -283,7 +299,7 @@ parser.add_argument("--threshold-policy", choices=["operational", "recall"],
 parser.add_argument("--target-recall", type=float, default=0.80,
                     help="Target recall used by the legacy recall-first policy")
 parser.add_argument("--dataset-type", type=str, default="auto",
-                    choices=["auto", "basic_tx", "archive11", "synthetic", "onlinefraud", "creditcard", "custom"],
+                    choices=["auto", "basic_tx", "archive11", "synthetic", "onlinefraud", "zambia_synthetic", "creditcard", "custom"],
                     help="Preset dataset format")
 parser.add_argument("--column-map", type=str, default=None,
                     help='JSON string mapping source columns to target: {"amount": "TX_AMOUNT", ...}')

@@ -48,6 +48,7 @@ Datasets(1)/
 merged_training_data.csv
 datasets/
 datasets/.~*.csv#
+data/zambia_synthetic*/
 
 # PyInstaller
 *.spec

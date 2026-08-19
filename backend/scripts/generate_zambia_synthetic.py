@@ -1,0 +1,314 @@
+"""Generate a reproducible, Zambia-oriented synthetic mobile-money dataset.
+
+The generator uses public fraud typologies as scenario assumptions. It does not
+contain, scrape, or claim to reproduce private provider/customer records.
+
+Example:
+    python scripts/generate_zambia_synthetic.py --rows 100000 --output-dir data/zambia_synthetic
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import random
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+
+FIELDS = [
+    "transaction_id", "timestamp", "step", "type", "amount", "nameOrig",
+    "oldbalanceOrg", "newbalanceOrig", "nameDest", "oldbalanceDest",
+    "newbalanceDest", "isFraud", "isFlaggedFraud", "currency", "provider",
+    "payment_method", "merchant_category", "location_city",
+    "receiver_location_city", "device_fingerprint", "is_vpn", "is_proxy",
+    "technique_id", "scenario", "scenario_id", "source_basis", "synthetic",
+]
+
+PROVIDERS = ("mtn", "mtn", "mtn", "airtel", "airtel", "airtel", "zamtel")
+CITIES = (
+    ("Lusaka", 38), ("Kitwe", 11), ("Ndola", 10), ("Livingstone", 6),
+    ("Kabwe", 6), ("Chipata", 5), ("Solwezi", 5), ("Mansa", 4),
+    ("Kasama", 4), ("Mongu", 3), ("Chingola", 3), ("Other", 5),
+)
+LEGIT_CATEGORIES = (
+    ("mobile_money_transfer", 36), ("airtime_purchase", 17),
+    ("utility_payment", 12), ("retail_pos", 12), ("online_payment", 7),
+    ("bank_transfer", 5), ("salary_payment", 4), ("loan_repayment", 4),
+    ("betting_gambling", 3),
+)
+
+# Weights are modelling assumptions, not measured Zambia prevalence.
+SCENARIOS = (
+    ("impersonation_transfer", "FZ-T040", 18),
+    ("account_takeover", "FZ-T001", 14),
+    ("fake_loan_upfront_fee", "FZ-T042", 11),
+    ("investment_collection", "FZ-T043", 10),
+    ("structuring", "FZ-T011", 10),
+    ("cash_out", "FZ-T052", 10),
+    ("money_mule_ring", "FZ-T031", 9),
+    ("velocity_breach", "FZ-T010", 8),
+    ("micro_probe", "FZ-T013", 5),
+    ("agent_wallet_layering", "FZ-T054", 5),
+)
+
+
+def weighted_choice(rng: random.Random, choices):
+    return rng.choices([item[0] for item in choices], weights=[item[1] for item in choices], k=1)[0]
+
+
+def phone(rng: random.Random, index: int) -> str:
+    prefix = rng.choice(("095", "096", "097", "075", "076", "077"))
+    return f"{prefix}{index % 10_000_000:07d}"
+
+
+@dataclass
+class Wallet:
+    account: str
+    provider: str
+    city: str
+    device: str
+    balance: float
+
+
+def make_wallets(rng: random.Random, count: int) -> list[Wallet]:
+    wallets = []
+    for i in range(count):
+        wallets.append(Wallet(
+            account=phone(rng, 1_000_000 + i),
+            provider=rng.choice(PROVIDERS),
+            city=weighted_choice(rng, CITIES),
+            device=f"dev_{rng.getrandbits(48):012x}",
+            balance=round(max(25.0, rng.lognormvariate(7.2, 1.15)), 2),
+        ))
+    return wallets
+
+
+def event_base(ts: datetime, sender: Wallet, receiver: Wallet, amount: float, category: str) -> dict:
+    return {
+        "timestamp": ts,
+        "amount": round(max(0.5, amount), 2),
+        "sender": sender,
+        "receiver": receiver,
+        "merchant_category": category,
+        "payment_method": "ussd" if category in {"mobile_money_transfer", "airtime_purchase"} else "app",
+        "is_fraud": 0,
+        "is_flagged": 0,
+        "technique_id": "",
+        "scenario": "legitimate",
+        "scenario_id": "",
+        "is_vpn": 0,
+        "is_proxy": 0,
+    }
+
+
+def legitimate_event(rng, ts, wallets):
+    sender, receiver = rng.sample(wallets, 2)
+    category = weighted_choice(rng, LEGIT_CATEGORIES)
+    if category == "airtime_purchase":
+        amount = rng.choice((5, 10, 20, 50, 100, 200))
+    elif category == "utility_payment":
+        amount = rng.lognormvariate(5.8, 0.65)
+    elif category == "salary_payment":
+        amount = rng.lognormvariate(8.3, 0.38)
+    else:
+        amount = rng.lognormvariate(5.2, 1.0)
+    return event_base(ts, sender, receiver, min(amount, 25_000), category)
+
+
+def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: str | None = None):
+    scenario = scenario or rng.choices(
+        [x[0] for x in SCENARIOS], weights=[x[2] for x in SCENARIOS], k=1
+    )[0]
+    technique = next(x[1] for x in SCENARIOS if x[0] == scenario)
+    sender = rng.choice(wallets)
+    receiver = rng.choice(collectors)
+    category = "mobile_money_transfer"
+    amount = rng.lognormvariate(7.1, 0.75)
+    vpn = proxy = flagged = 0
+
+    if scenario == "account_takeover":
+        amount = rng.uniform(2_000, 18_000)
+        receiver = rng.choice(mules)
+        vpn = rng.random() < 0.65
+        proxy = rng.random() < 0.45
+        ts = ts.replace(hour=rng.choice((0, 1, 2, 3, 4, 23)))
+    elif scenario == "fake_loan_upfront_fee":
+        amount = rng.choice((150, 250, 350, 500, 750, 1_000))
+        category = "loan_repayment"
+    elif scenario == "investment_collection":
+        amount = rng.choice((500, 1_000, 2_500, 5_000, 10_000))
+        category = "online_payment"
+    elif scenario == "structuring":
+        amount = rng.uniform(850, 4_950)
+        receiver = mules[sequence % len(mules)]
+    elif scenario == "cash_out":
+        amount = rng.uniform(2_500, 20_000)
+        sender = mules[sequence % len(mules)]
+        receiver = collectors[-1]
+        category = "atm_withdrawal"
+    elif scenario == "money_mule_ring":
+        sender = mules[sequence % len(mules)]
+        receiver = mules[(sequence + 1) % len(mules)]
+        amount = rng.uniform(700, 8_000)
+    elif scenario == "velocity_breach":
+        sender = mules[sequence % min(8, len(mules))]
+        amount = rng.uniform(50, 1_500)
+    elif scenario == "micro_probe":
+        amount = rng.uniform(0.5, 4.99)
+    elif scenario == "agent_wallet_layering":
+        sender = mules[sequence % len(mules)]
+        receiver = mules[(sequence + 3) % len(mules)]
+        amount = rng.uniform(1_000, 9_500)
+    elif scenario == "impersonation_transfer":
+        amount = rng.uniform(300, 7_500)
+
+    event = event_base(ts, sender, receiver, amount, category)
+    event.update({
+        "is_fraud": 1,
+        "is_flagged": int(flagged or amount >= 15_000),
+        "technique_id": technique,
+        "scenario": scenario,
+        "scenario_id": f"scn_{sequence // 4:08d}",
+        "is_vpn": int(vpn),
+        "is_proxy": int(proxy),
+    })
+    if scenario == "account_takeover":
+        event["device_override"] = f"newdev_{rng.getrandbits(48):012x}"
+    return event
+
+
+def materialize(events: list[dict], start: datetime) -> list[dict]:
+    rows = []
+    for index, event in enumerate(sorted(events, key=lambda item: item["timestamp"])):
+        sender, receiver = event["sender"], event["receiver"]
+        amount = event["amount"]
+        old_sender, old_receiver = sender.balance, receiver.balance
+        transferred = min(amount, max(sender.balance, amount if event["is_fraud"] else 0.0))
+        sender.balance = round(max(0.0, sender.balance - transferred), 2)
+        receiver.balance = round(receiver.balance + transferred, 2)
+        ts = event["timestamp"]
+        category = event["merchant_category"]
+        rows.append({
+            "transaction_id": f"zmsyn_{index:012d}",
+            "timestamp": ts.isoformat().replace("+00:00", "Z"),
+            "step": int((ts - start).total_seconds() // 3600) + 1,
+            "type": category,
+            "amount": f"{amount:.2f}",
+            "nameOrig": sender.account,
+            "oldbalanceOrg": f"{old_sender:.2f}",
+            "newbalanceOrig": f"{sender.balance:.2f}",
+            "nameDest": receiver.account,
+            "oldbalanceDest": f"{old_receiver:.2f}",
+            "newbalanceDest": f"{receiver.balance:.2f}",
+            "isFraud": event["is_fraud"],
+            "isFlaggedFraud": event["is_flagged"],
+            "currency": "ZMW",
+            "provider": sender.provider,
+            "payment_method": event["payment_method"],
+            "merchant_category": category,
+            "location_city": sender.city,
+            "receiver_location_city": receiver.city,
+            "device_fingerprint": event.get("device_override", sender.device),
+            "is_vpn": event["is_vpn"],
+            "is_proxy": event["is_proxy"],
+            "technique_id": event["technique_id"],
+            "scenario": event["scenario"],
+            "scenario_id": event["scenario_id"],
+            "source_basis": "public_typology_assumption_v1",
+            "synthetic": 1,
+        })
+    return rows
+
+
+def write_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def generate(rows: int, fraud_rate: float, days: int, seed: int):
+    if rows < 100:
+        raise ValueError("rows must be at least 100")
+    if not 0 < fraud_rate < 0.5:
+        raise ValueError("fraud-rate must be between 0 and 0.5")
+    rng = random.Random(seed)
+    wallet_count = max(500, min(50_000, int(math.sqrt(rows) * 18)))
+    wallets = make_wallets(rng, wallet_count)
+    collectors = wallets[-max(12, wallet_count // 200):]
+    mules = wallets[-max(40, wallet_count // 80):-len(collectors)]
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    span_seconds = days * 86_400
+    fraud_rows = round(rows * fraud_rate)
+    events = []
+    for _ in range(rows - fraud_rows):
+        ts = start + timedelta(seconds=rng.randrange(span_seconds))
+        events.append(legitimate_event(rng, ts, wallets))
+    cluster_count = math.ceil(fraud_rows / 4)
+    cluster_bases = [start + timedelta(seconds=rng.randrange(span_seconds)) for _ in range(cluster_count)]
+    cluster_scenarios = rng.choices(
+        [x[0] for x in SCENARIOS], weights=[x[2] for x in SCENARIOS], k=cluster_count
+    )
+    for i in range(fraud_rows):
+        # Four-event clusters share a short time window and scenario type.
+        cluster = i // 4
+        base = cluster_bases[cluster]
+        ts = base + timedelta(seconds=(i % 4) * rng.randint(15, 105))
+        events.append(fraud_event(
+            rng, ts, wallets, collectors, mules, i, scenario=cluster_scenarios[cluster]
+        ))
+    return materialize(events, start)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", type=int, default=100_000)
+    parser.add_argument("--fraud-rate", type=float, default=0.01)
+    parser.add_argument("--days", type=int, default=180)
+    parser.add_argument("--seed", type=int, default=260)
+    parser.add_argument("--output-dir", type=Path, default=Path("data/zambia_synthetic"))
+    args = parser.parse_args()
+
+    generated = generate(args.rows, args.fraud_rate, args.days, args.seed)
+    train_end = int(len(generated) * 0.70)
+    calibration_end = int(len(generated) * 0.85)
+    splits = {
+        "all": generated,
+        "train": generated[:train_end],
+        "calibration": generated[train_end:calibration_end],
+        "holdout": generated[calibration_end:],
+    }
+    for name, split_rows in splits.items():
+        write_csv(args.output_dir / f"zambia_synthetic_{name}.csv", split_rows)
+
+    scenario_counts = Counter(row["scenario"] for row in generated if row["isFraud"] == 1)
+    manifest = {
+        "dataset": "FraudSense Zambia Synthetic v1",
+        "synthetic": True,
+        "public_data_only": True,
+        "seed": args.seed,
+        "rows": len(generated),
+        "fraud_rows": sum(row["isFraud"] for row in generated),
+        "fraud_rate": sum(row["isFraud"] for row in generated) / len(generated),
+        "period_start": generated[0]["timestamp"],
+        "period_end": generated[-1]["timestamp"],
+        "chronological_splits": {name: len(value) for name, value in splits.items() if name != "all"},
+        "scenario_counts": dict(sorted(scenario_counts.items())),
+        "limitations": [
+            "Scenario weights are assumptions derived from public typologies, not measured Zambia prevalence.",
+            "Synthetic performance cannot validate production precision or authorize automatic blocking.",
+            "No private customer, provider, KYC, SIM-swap, dispute, or chargeback data is included.",
+        ],
+    }
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(json.dumps(manifest, indent=2))
+
+
+if __name__ == "__main__":
+    main()
