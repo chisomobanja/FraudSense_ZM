@@ -26,6 +26,9 @@ FIELDS = [
     "payment_method", "merchant_category", "location_city",
     "receiver_location_city", "device_fingerprint", "is_vpn", "is_proxy",
     "technique_id", "scenario", "scenario_id", "source_basis", "synthetic",
+    "risk_phase", "is_hard_negative", "is_subtle_fraud", "account_age_days",
+    "sim_swap_age_hours", "label_status", "outcome_source", "outcome_timestamp",
+    "label_confidence",
 ]
 
 PROVIDERS = ("mtn", "mtn", "mtn", "airtel", "airtel", "airtel", "zamtel")
@@ -53,6 +56,7 @@ SCENARIOS = (
     ("velocity_breach", "FZ-T010", 8),
     ("micro_probe", "FZ-T013", 5),
     ("agent_wallet_layering", "FZ-T054", 5),
+    ("reversal_scam", "FZ-T040", 8),
 )
 
 
@@ -102,6 +106,10 @@ def event_base(ts: datetime, sender: Wallet, receiver: Wallet, amount: float, ca
         "scenario_id": "",
         "is_vpn": 0,
         "is_proxy": 0,
+        "is_hard_negative": 0,
+        "is_subtle_fraud": 0,
+        "account_age_days": 0,
+        "sim_swap_age_hours": -1,
     }
 
 
@@ -116,7 +124,25 @@ def legitimate_event(rng, ts, wallets):
         amount = rng.lognormvariate(8.3, 0.38)
     else:
         amount = rng.lognormvariate(5.2, 1.0)
-    return event_base(ts, sender, receiver, min(amount, 25_000), category)
+    event = event_base(ts, sender, receiver, min(amount, 25_000), category)
+    # Hard negatives prevent shortcuts: legitimate users can transact at night,
+    # use a VPN, send round/large values, change devices, or move money quickly.
+    if rng.random() < 0.16:
+        event["is_hard_negative"] = 1
+        pattern = rng.choice(("night", "vpn", "round", "large", "new_device"))
+        if pattern == "night":
+            event["timestamp"] = ts.replace(hour=rng.choice((0, 1, 4, 23)))
+        elif pattern == "vpn":
+            event["is_vpn"] = 1
+            event["is_proxy"] = int(rng.random() < 0.35)
+        elif pattern == "round":
+            event["amount"] = float(rng.choice((100, 500, 1_000, 2_000, 5_000)))
+        elif pattern == "large":
+            event["amount"] = rng.uniform(10_001, 25_000)
+            event["merchant_category"] = rng.choice(("salary_payment", "bank_transfer", "utility_payment"))
+        else:
+            event["device_override"] = f"newdev_{rng.getrandbits(48):012x}"
+    return event
 
 
 def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: str | None = None):
@@ -165,6 +191,9 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
         amount = rng.uniform(1_000, 9_500)
     elif scenario == "impersonation_transfer":
         amount = rng.uniform(300, 7_500)
+    elif scenario == "reversal_scam":
+        amount = rng.choice((100, 250, 500, 1_000, 2_000, 5_000))
+        receiver = collectors[sequence % len(collectors)]
 
     event = event_base(ts, sender, receiver, amount, category)
     event.update({
@@ -178,7 +207,35 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
     })
     if scenario == "account_takeover":
         event["device_override"] = f"newdev_{rng.getrandbits(48):012x}"
+        event["sim_swap_age_hours"] = round(rng.uniform(0.25, 72), 2)
+    # Subtle positives make part of the fraud population look operationally
+    # normal so amount/night/VPN shortcuts cannot solve the dataset alone.
+    if rng.random() < 0.32:
+        event["is_subtle_fraud"] = 1
+        event["is_vpn"] = 0
+        event["is_proxy"] = 0
+        event["amount"] = round(rng.lognormvariate(5.4, 0.65), 2)
+        event["timestamp"] = event["timestamp"].replace(hour=rng.randint(8, 19))
+        event.pop("device_override", None)
     return event
+
+
+def sample_timestamp(rng: random.Random, start: datetime, days: int) -> datetime:
+    """Sample realistic daily/pay-cycle activity instead of uniform timestamps."""
+    day = rng.randrange(days)
+    date = start + timedelta(days=day)
+    # Activity peaks around lunch/early evening; a smaller tail remains overnight.
+    hour = rng.choices(
+        list(range(24)),
+        weights=(1,1,1,1,1,2,4,7,9,9,10,12,14,13,12,12,14,17,18,14,9,6,4,2),
+        k=1,
+    )[0]
+    # Payday/month-end traffic receives extra representation.
+    if rng.random() < 0.20:
+        target_day = rng.choice((24, 25, 26, 27, 28, 1, 2))
+        try: date = date.replace(day=target_day)
+        except ValueError: pass
+    return date.replace(hour=hour, minute=rng.randrange(60), second=rng.randrange(60))
 
 
 def materialize(events: list[dict], start: datetime) -> list[dict]:
@@ -220,6 +277,15 @@ def materialize(events: list[dict], start: datetime) -> list[dict]:
             "scenario_id": event["scenario_id"],
             "source_basis": "public_typology_assumption_v1",
             "synthetic": 1,
+            "risk_phase": "emerging" if ts >= start + timedelta(days=120) else ("seasonal" if ts >= start + timedelta(days=60) else "baseline"),
+            "is_hard_negative": event.get("is_hard_negative", 0),
+            "is_subtle_fraud": event.get("is_subtle_fraud", 0),
+            "account_age_days": event.get("account_age_days") or ((index * 37) % 1_800 + 1),
+            "sim_swap_age_hours": event.get("sim_swap_age_hours", -1),
+            "label_status": "confirmed" if event["is_fraud"] else "mature_no_dispute",
+            "outcome_source": "synthetic_scenario" if event["is_fraud"] else "synthetic_observation_window",
+            "outcome_timestamp": (ts + timedelta(days=7 + (index % 38))).isoformat().replace("+00:00", "Z"),
+            "label_confidence": "1.0" if event["is_fraud"] else "0.9",
         })
     return rows
 
@@ -247,10 +313,10 @@ def generate(rows: int, fraud_rate: float, days: int, seed: int):
     fraud_rows = round(rows * fraud_rate)
     events = []
     for _ in range(rows - fraud_rows):
-        ts = start + timedelta(seconds=rng.randrange(span_seconds))
+        ts = sample_timestamp(rng, start, days)
         events.append(legitimate_event(rng, ts, wallets))
     cluster_count = math.ceil(fraud_rows / 4)
-    cluster_bases = [start + timedelta(seconds=rng.randrange(span_seconds)) for _ in range(cluster_count)]
+    cluster_bases = [sample_timestamp(rng, start, days) for _ in range(cluster_count)]
     cluster_scenarios = rng.choices(
         [x[0] for x in SCENARIOS], weights=[x[2] for x in SCENARIOS], k=cluster_count
     )
@@ -304,6 +370,12 @@ def main() -> None:
             "Synthetic performance cannot validate production precision or authorize automatic blocking.",
             "No private customer, provider, KYC, SIM-swap, dispute, or chargeback data is included.",
         ],
+        "realism_controls": {
+            "hard_negative_rate": sum(row["is_hard_negative"] for row in generated) / max(1, sum(not row["isFraud"] for row in generated)),
+            "subtle_fraud_rate": sum(row["is_subtle_fraud"] for row in generated) / max(1, sum(row["isFraud"] for row in generated)),
+            "label_delay_days": "7-44",
+            "concept_phases": ["baseline", "seasonal", "emerging"],
+        },
     }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

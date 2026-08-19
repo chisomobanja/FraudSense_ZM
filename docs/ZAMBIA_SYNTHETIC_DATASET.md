@@ -14,6 +14,8 @@ Scenario design is informed by these public sources:
 - [Bank of Zambia National Payment Systems Vision and Strategy 2023–2027](https://www.boz.zm/National_Payment_Systems_Vision_Strategy_2023_2027.pdf) — fraud prevention, cyber resilience, KYC and industry information sharing.
 - [Bank of Zambia 2024 National Payment Systems report](https://www.boz.zm/2024NPSAnnualReport.pdf) — market and payment-system context.
 - [ZICTA ICT statistics](https://www.zicta.zm/ict-statistics/report) — public communications-market context.
+- [ZICTA 2022 National ICT Survey](https://www.zicta.zm/2022_report.pdf) — public survey evidence covering scam SMS/calls, financial loss and SIM swap experiences.
+- [Zambia FIC 2024 Trends Report](https://fic.gov.zm/using-joomla/extensions/modules/user-modules/79-fic-news/124-trends-report-2024) — public cyber-fraud, reversal-scam, investment-scheme and laundering typologies.
 - [GSMA Mobile Money Fraud Typologies and Mitigation Strategies](https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/gsma_resources/mobile-money-fraud-typologies-and-mitigation-strategies/) — public mobile-money fraud typologies.
 
 The scenario weights and distributions are engineering assumptions. They are not estimates of Zambia's true fraud prevalence.
@@ -32,6 +34,25 @@ The scenario weights and distributions are engineering assumptions. They are not
 | Investment collection | FZ-T043 | Many-to-one round-value collection |
 | Cash-out | FZ-T052 | Mule-to-cash-out endpoint withdrawal |
 | Agent wallet layering | FZ-T054 | Transfers through intermediate mule wallets |
+| Reversal scam | FZ-T040 | Repeated social-engineering collection amounts |
+
+## Realism and anti-shortcut controls
+
+- At least 10% of legitimate transactions are **hard negatives**: night-time, VPN/proxy, round-value, large-value or new-device activity that remains legitimate.
+- At least 20% of fraud is **subtle fraud**: daytime, ordinary-sized, non-VPN activity without a new-device giveaway.
+- Activity follows daily peaks and pay-cycle/month-end seasonality rather than uniform timestamps.
+- Fraud occurs in short campaigns with repeated entities and shared scenario IDs.
+- Baseline, seasonal and emerging time phases allow chronological robustness checks.
+- Labels include a synthetic 7–44 day outcome delay and explicit provenance.
+- Scenario, technique, outcome and generator-control fields are prohibited from model inputs and checked by the audit script.
+
+Run the strict audit with:
+
+```bash
+python scripts/audit_zambia_synthetic.py \
+  ../data/zambia_synthetic/zambia_synthetic_all.csv \
+  --json-output ../data/zambia_synthetic/quality_report.json
+```
 
 ## Generate it
 

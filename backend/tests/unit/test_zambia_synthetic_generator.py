@@ -6,6 +6,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from generate_zambia_synthetic import FIELDS, generate, write_csv
+from audit_zambia_synthetic import audit
 
 
 def test_generator_is_deterministic_and_schema_complete(tmp_path):
@@ -38,3 +39,16 @@ def test_fraud_rows_have_scenario_and_technique():
     assert all(row["technique_id"].startswith("FZ-T") for row in fraud)
     assert all(row["scenario"] == "legitimate" for row in legitimate)
     assert len({row["scenario"] for row in fraud}) >= 6
+    assert sum(row["is_hard_negative"] for row in legitimate) / len(legitimate) >= 0.10
+    assert sum(row["is_subtle_fraud"] for row in fraud) / len(fraud) >= 0.20
+
+
+def test_strict_audit_passes(tmp_path):
+    rows = generate(rows=5_000, fraud_rate=0.04, days=180, seed=260)
+    output = tmp_path / "zambia.csv"
+    write_csv(output, rows)
+    report = audit(output)
+    assert report["rows"] == 5_000
+    assert report["hard_negative_rate"] >= 0.10
+    assert report["subtle_fraud_rate"] >= 0.20
+    assert len(report["scenario_counts"]) >= 8
