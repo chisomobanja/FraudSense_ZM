@@ -42,6 +42,9 @@ The scenario weights and distributions are engineering assumptions. They are not
 - At least 20% of fraud is **subtle fraud**: daytime, ordinary-sized, non-VPN activity without a new-device giveaway.
 - Activity follows daily peaks and pay-cycle/month-end seasonality rather than uniform timestamps.
 - Fraud occurs in short campaigns with repeated entities and shared scenario IDs.
+- Campaigns contain six events so the fifth event can exercise FraudSense's production 5-in-2-minute velocity rule.
+- The default 300,000-row build uses roughly 55,000 fictional wallets, keeping ordinary graph degree low enough for mule and collector reuse to remain discriminative.
+- Live scoring and offline holdout evaluation share sender-velocity, receiver fan-in and inbound-to-cash-out definitions.
 - Baseline, seasonal and emerging time phases allow chronological robustness checks.
 - Labels include a synthetic 7–44 day outcome delay and explicit provenance.
 - Scenario, technique, outcome and generator-control fields are prohibited from model inputs and checked by the audit script.
@@ -92,6 +95,8 @@ python scripts/train_models.py \
 ```
 
 Always evaluate once on `zambia_synthetic_holdout.csv`. Do not tune a threshold against the holdout.
+
+The Colab workflow reserves only 30 classifier alerts per 10,000 transactions. The remaining capacity in the 50-per-10,000 operational budget is reserved for sequence and graph detections. Its combined gate requires precision, alert-volume, subtle-fraud and per-scenario coverage simultaneously.
 
 ## Safety boundary
 

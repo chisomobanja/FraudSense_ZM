@@ -105,6 +105,8 @@ class ModelManager:
                 "real_samples": self.metrics.get("real_samples", 0),
                 "real_fraud_count": self.metrics.get("real_fraud_count", 0),
                 "real_legit_count": self.metrics.get("real_legit_count", 0),
+                "synthetic_fraud_count": self.metrics.get("synthetic_fraud_count", 0),
+                "synthetic_legit_count": self.metrics.get("synthetic_legit_count", 0),
                 "fraud_rate": self.metrics.get("fraud_rate", 0),
                 "community_samples": self.metrics.get("community_samples", 0),
                 "community_reports_used": self.metrics.get("community_reports_used", 0),

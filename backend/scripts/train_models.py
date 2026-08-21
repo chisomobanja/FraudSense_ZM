@@ -322,6 +322,7 @@ if ALL_EXIST and not args.force:
 transactions = []
 labels = []
 training_mode = "csv_input" if args.csv else "database"
+input_is_synthetic = False
 
 # ── Load from CSV file ────────────────────────────────────────────────────────
 if args.csv:
@@ -335,6 +336,10 @@ if args.csv:
         source_columns = reader.fieldnames or []
 
     print(f"  Detected columns: {source_columns}")
+    input_is_synthetic = (
+        args.dataset_type in {"synthetic", "zambia_synthetic"}
+        or "synthetic" in {column.lower() for column in source_columns}
+    )
 
     column_map = None
     if args.column_map:
@@ -480,7 +485,11 @@ n_total   = len(transactions)
 n_fraud   = sum(labels)
 n_legit   = n_total - n_fraud
 fraud_rate = n_fraud / n_total if n_total > 0 else 0.0
-training_mode = "csv_input" if args.csv else "real_data_only"
+training_mode = (
+    "synthetic_csv" if args.csv and input_is_synthetic
+    else "csv_input" if args.csv
+    else "real_data_only"
+)
 
 if n_total < 100 and not args.csv:
     print(f"==> Only {n_total} real annotated samples (need 100). Generating synthetic bootstrap data...")
@@ -737,29 +746,39 @@ if not os.path.isfile(canonical_scaler_src):
 shutil.copy2(canonical_scaler_src, canonical_scaler_dst)
 
 # ── Save metrics + Manifest ───────────────────────────────────────────────────
-real_samples = n_total if training_mode == "real_data_only" else 0
-synthetic_samples = n_total if training_mode == "bootstrap_synthetic" else 0
+is_synthetic_training = training_mode in {"bootstrap_synthetic", "synthetic_csv"}
+real_samples = 0 if is_synthetic_training else n_total
+synthetic_samples = n_total if is_synthetic_training else 0
+
+manifest = {
+    "fraud_classifier": NEW_CLASSIFIER_NAME,
+    "anomaly_detector": NEW_ANOMALY_NAME,
+    "anomaly_scaler": NEW_ANOMALY_NAME.replace(".pkl", "_scaler.pkl"),
+    "behavioral_model": NEW_BEHAVIORAL_NAME,
+    "random_forest": "random_forest.pkl",
+    "lightgbm": "lightgbm_classifier.pkl",
+    "neural_network_keras": "neural_network.keras",
+    "neural_network_mlp": "neural_network_mlp.pkl",
+    "neural_network_scaler": "neural_network_scaler.pkl",
+    "autoencoder": "autoencoder.pkl",
+    "autoencoder_scaler": "autoencoder_scaler.pkl",
+    "fraud_graph": "fraud_graph.pkl",
+    "advanced_graph": "advanced_graph.pkl",
+    "knowledge_graph": "knowledge_graph.pkl",
+}
+# TensorFlow and sklearn neural implementations are alternatives. Only advertise
+# an optional artifact when this run actually produced it.
+manifest = {
+    key: filename for key, filename in manifest.items()
+    if os.path.isfile(os.path.join(MODEL_DIR, filename))
+    or key in {"fraud_classifier", "anomaly_detector", "anomaly_scaler", "behavioral_model"}
+}
 
 all_metrics = {
     "training_mode": training_mode,
     "last_updated": datetime.now(timezone.utc).isoformat(),
     "version_tag": ts,
-    "manifest": {
-        "fraud_classifier": NEW_CLASSIFIER_NAME,
-        "anomaly_detector": NEW_ANOMALY_NAME,
-        "anomaly_scaler": NEW_ANOMALY_NAME.replace(".pkl", "_scaler.pkl"),
-        "behavioral_model": NEW_BEHAVIORAL_NAME,
-        "random_forest": "random_forest.pkl",
-        "lightgbm": "lightgbm_classifier.pkl",
-        "neural_network_keras": "neural_network.keras",
-        "neural_network_mlp": "neural_network_mlp.pkl",
-        "neural_network_scaler": "neural_network_scaler.pkl",
-        "autoencoder": "autoencoder.pkl",
-        "autoencoder_scaler": "autoencoder_scaler.pkl",
-        "fraud_graph": "fraud_graph.pkl",
-        "advanced_graph": "advanced_graph.pkl",
-        "knowledge_graph": "knowledge_graph.pkl",
-    },
+    "manifest": manifest,
     "feature_contract": {
         "feature_count": int(X.shape[1]),
         "feature_names": list(FEATURE_NAMES),
@@ -786,8 +805,10 @@ all_metrics = {
     "trained_on": n_total,
     "real_samples": real_samples,
     "synthetic_samples": synthetic_samples,
-    "real_fraud_count": n_fraud,
-    "real_legit_count": n_legit,
+    "real_fraud_count": 0 if is_synthetic_training else n_fraud,
+    "real_legit_count": 0 if is_synthetic_training else n_legit,
+    "synthetic_fraud_count": n_fraud if is_synthetic_training else 0,
+    "synthetic_legit_count": n_legit if is_synthetic_training else 0,
     "fraud_rate": fraud_rate,
     "community_samples": 0,
     "community_reports_used": 0,

@@ -127,11 +127,16 @@ class FraudScoringService:
         classifier_score, classifier_reasons = self._dependencies.classifier.predict(transaction)
         anomaly_score = self._dependencies.anomaly_detector.predict(features)
         behavioral_score = self._dependencies.behavioral_model.score(features)
-        velocity_score, velocity_reasons = await self._dependencies.velocity_checker.check(
-            account=transaction.get("sender_account", ""),
-            amount=float(transaction.get("amount", 0)),
-            timestamp=time.time(),
-        )
+        if hasattr(self._dependencies.velocity_checker, "check_transaction"):
+            velocity_score, velocity_reasons = await self._dependencies.velocity_checker.check_transaction(
+                transaction, timestamp=time.time()
+            )
+        else:
+            velocity_score, velocity_reasons = await self._dependencies.velocity_checker.check(
+                account=transaction.get("sender_account", ""),
+                amount=float(transaction.get("amount", 0)),
+                timestamp=time.time(),
+            )
         graph_score, graph_reasons = self._dependencies.graph_scorer.score_account(
             transaction.get("sender_account", "")
         )

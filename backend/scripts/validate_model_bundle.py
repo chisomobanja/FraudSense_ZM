@@ -74,6 +74,9 @@ def main() -> int:
         return 1
 
     manifest = metrics.get("manifest") or {}
+    for key, name in manifest.items():
+        if not isinstance(name, str) or not name or not (model_dir / name).is_file():
+            fail(errors, f"manifest entry {key!r} points to an absent artifact: {name!r}")
     for key in ("fraud_classifier", "anomaly_detector", "behavioral_model"):
         name = manifest.get(key)
         if not name or not (model_dir / name).is_file():
@@ -94,6 +97,12 @@ def main() -> int:
             fail(errors, f"checksum references absent artifact: {name}")
         elif sha256(path) != expected:
             fail(errors, f"checksum mismatch: {name}")
+
+    if metrics.get("synthetic_only") or metrics.get("training_mode") in {"synthetic_csv", "bootstrap_synthetic"}:
+        if int(metrics.get("synthetic_samples", 0)) <= 0:
+            fail(errors, "synthetic bundle reports no synthetic_samples")
+        if int(metrics.get("real_samples", 0)) != 0:
+            fail(errors, "synthetic-only bundle incorrectly reports real_samples")
 
     if errors:
         return 1

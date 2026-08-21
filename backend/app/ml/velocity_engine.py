@@ -61,6 +61,45 @@ class VelocityEngine:
 
         return max_score, reasons
 
+    async def check_transaction(self, transaction: dict, timestamp: float) -> Tuple[float, List[str]]:
+        """Check sender velocity plus receiver fan-in and rapid cash-out patterns."""
+        sender = str(transaction.get("sender_account", "") or "")
+        receiver = str(transaction.get("receiver_account", "") or "")
+        amount = float(transaction.get("amount", 0) or 0)
+        category = str(transaction.get("merchant_category", "") or "")
+        max_score, reasons = await self.check(sender, amount, timestamp)
+
+        try:
+            r = await get_redis()
+            incoming_key = f"velocity:incoming:{receiver}"
+            cutoff_2m = timestamp - 120
+            await r.zremrangebyscore(incoming_key, "-inf", cutoff_2m)
+            await r.zadd(incoming_key, {f"{sender}:{timestamp}:{amount}": timestamp})
+            await r.expire(incoming_key, 3660)
+            members = await r.zrangebyscore(incoming_key, cutoff_2m, "+inf")
+            unique_senders = {member.split(":", 1)[0] for member in members}
+            if len(members) >= 5 and len(unique_senders) >= 4:
+                max_score = max(max_score, 0.85)
+                reasons.append(
+                    f"Rapid fan-in to receiver: {len(members)} transfers from "
+                    f"{len(unique_senders)} senders in 2 minutes"
+                )
+
+            if category == "atm_withdrawal":
+                sender_incoming_key = f"velocity:incoming:{sender}"
+                recent_inbound = await r.zcount(sender_incoming_key, timestamp - 3600, "+inf")
+                if recent_inbound >= 1:
+                    max_score = max(max_score, 0.85)
+                    reasons.append(
+                        f"Rapid cash-out after {recent_inbound} inbound transfer(s) within 1 hour"
+                    )
+        except Exception as exc:
+            if settings.is_strict_fraud_scoring:
+                raise RuntimeError(f"velocity_context_unavailable: {exc}") from exc
+            logger.warning("velocity_context_failed", error=str(exc))
+
+        return max_score, reasons
+
     async def get_transaction_count(self, account: str, window_sec: int = 3600) -> int:
         try:
             r = await get_redis()

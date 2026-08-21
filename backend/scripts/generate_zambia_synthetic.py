@@ -58,6 +58,7 @@ SCENARIOS = (
     ("agent_wallet_layering", "FZ-T054", 5),
     ("reversal_scam", "FZ-T040", 8),
 )
+FRAUD_CLUSTER_SIZE = 6  # aligns with the production 5-in-2-minute velocity rule
 
 
 def weighted_choice(rng: random.Random, choices):
@@ -150,18 +151,19 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
         [x[0] for x in SCENARIOS], weights=[x[2] for x in SCENARIOS], k=1
     )[0]
     technique = next(x[1] for x in SCENARIOS if x[0] == scenario)
+    cluster_index = sequence // FRAUD_CLUSTER_SIZE
     sender = rng.choice(wallets)
-    receiver = rng.choice(collectors)
+    receiver = collectors[cluster_index % len(collectors)]
     category = "mobile_money_transfer"
     amount = rng.lognormvariate(7.1, 0.75)
     vpn = proxy = flagged = 0
 
     if scenario == "account_takeover":
         amount = rng.uniform(2_000, 18_000)
-        receiver = rng.choice(mules)
+        receiver = mules[cluster_index % len(mules)]
         vpn = rng.random() < 0.65
         proxy = rng.random() < 0.45
-        ts = ts.replace(hour=rng.choice((0, 1, 2, 3, 4, 23)))
+        ts = ts.replace(hour=(0, 1, 2, 3, 4, 23)[cluster_index % 6])
     elif scenario == "fake_loan_upfront_fee":
         amount = rng.choice((150, 250, 350, 500, 750, 1_000))
         category = "loan_repayment"
@@ -170,30 +172,36 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
         category = "online_payment"
     elif scenario == "structuring":
         amount = rng.uniform(850, 4_950)
-        receiver = mules[sequence % len(mules)]
+        receiver = mules[cluster_index % len(mules)]
     elif scenario == "cash_out":
         amount = rng.uniform(2_500, 20_000)
-        sender = mules[sequence % len(mules)]
-        receiver = collectors[-1]
-        category = "atm_withdrawal"
+        mule = mules[(sequence // FRAUD_CLUSTER_SIZE) % len(mules)]
+        if sequence % FRAUD_CLUSTER_SIZE < FRAUD_CLUSTER_SIZE // 2:
+            receiver = mule
+            category = "mobile_money_transfer"
+        else:
+            sender = mule
+            receiver = collectors[-1]
+            category = "atm_withdrawal"
     elif scenario == "money_mule_ring":
-        sender = mules[sequence % len(mules)]
-        receiver = mules[(sequence + 1) % len(mules)]
+        ring_base = (cluster_index * 3) % len(mules)
+        sender = mules[(ring_base + sequence % 3) % len(mules)]
+        receiver = mules[(ring_base + (sequence + 1) % 3) % len(mules)]
         amount = rng.uniform(700, 8_000)
     elif scenario == "velocity_breach":
-        sender = mules[sequence % min(8, len(mules))]
+        sender = mules[cluster_index % min(8, len(mules))]
         amount = rng.uniform(50, 1_500)
     elif scenario == "micro_probe":
         amount = rng.uniform(0.5, 4.99)
     elif scenario == "agent_wallet_layering":
-        sender = mules[sequence % len(mules)]
-        receiver = mules[(sequence + 3) % len(mules)]
+        sender = mules[cluster_index % len(mules)]
+        receiver = mules[(cluster_index + 3) % len(mules)]
         amount = rng.uniform(1_000, 9_500)
     elif scenario == "impersonation_transfer":
         amount = rng.uniform(300, 7_500)
     elif scenario == "reversal_scam":
         amount = rng.choice((100, 250, 500, 1_000, 2_000, 5_000))
-        receiver = collectors[sequence % len(collectors)]
+        receiver = collectors[cluster_index % len(collectors)]
 
     event = event_base(ts, sender, receiver, amount, category)
     event.update({
@@ -201,7 +209,7 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
         "is_flagged": int(flagged or amount >= 15_000),
         "technique_id": technique,
         "scenario": scenario,
-        "scenario_id": f"scn_{sequence // 4:08d}",
+        "scenario_id": f"scn_{sequence // FRAUD_CLUSTER_SIZE:08d}",
         "is_vpn": int(vpn),
         "is_proxy": int(proxy),
     })
@@ -215,7 +223,6 @@ def fraud_event(rng, ts, wallets, collectors, mules, sequence: int, scenario: st
         event["is_vpn"] = 0
         event["is_proxy"] = 0
         event["amount"] = round(rng.lognormvariate(5.4, 0.65), 2)
-        event["timestamp"] = event["timestamp"].replace(hour=rng.randint(8, 19))
         event.pop("device_override", None)
     return event
 
@@ -304,7 +311,9 @@ def generate(rows: int, fraud_rate: float, days: int, seed: int):
     if not 0 < fraud_rate < 0.5:
         raise ValueError("fraud-rate must be between 0 and 0.5")
     rng = random.Random(seed)
-    wallet_count = max(500, min(50_000, int(math.sqrt(rows) * 18)))
+    # Keep ordinary graph degree low enough that mule/collector reuse remains
+    # discriminative. At 300k rows this produces about 55k fictional wallets.
+    wallet_count = max(2_000, min(200_000, int(math.sqrt(rows) * 100)))
     wallets = make_wallets(rng, wallet_count)
     collectors = wallets[-max(12, wallet_count // 200):]
     mules = wallets[-max(40, wallet_count // 80):-len(collectors)]
@@ -315,16 +324,17 @@ def generate(rows: int, fraud_rate: float, days: int, seed: int):
     for _ in range(rows - fraud_rows):
         ts = sample_timestamp(rng, start, days)
         events.append(legitimate_event(rng, ts, wallets))
-    cluster_count = math.ceil(fraud_rows / 4)
+    cluster_count = math.ceil(fraud_rows / FRAUD_CLUSTER_SIZE)
     cluster_bases = [sample_timestamp(rng, start, days) for _ in range(cluster_count)]
     cluster_scenarios = rng.choices(
         [x[0] for x in SCENARIOS], weights=[x[2] for x in SCENARIOS], k=cluster_count
     )
     for i in range(fraud_rows):
-        # Four-event clusters share a short time window and scenario type.
-        cluster = i // 4
+        # Six-event clusters share a short window and exercise the production
+        # five-transactions-in-two-minutes velocity rule without using labels.
+        cluster = i // FRAUD_CLUSTER_SIZE
         base = cluster_bases[cluster]
-        ts = base + timedelta(seconds=(i % 4) * rng.randint(15, 105))
+        ts = base + timedelta(seconds=(i % FRAUD_CLUSTER_SIZE) * rng.randint(8, 20))
         events.append(fraud_event(
             rng, ts, wallets, collectors, mules, i, scenario=cluster_scenarios[cluster]
         ))
