@@ -9,9 +9,10 @@ INSECURE_SECRET_KEYS = {
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "FraudSense"
+    APP_NAME: str = "FraudSense Labs"
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "INFO"
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./fraudsense_dev.db"
     DATABASE_SYNC_URL: Optional[str] = None
@@ -23,8 +24,24 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:80,https://*.azurestaticapps.net"
+    ALLOWED_HOSTS: str = "localhost,127.0.0.1"
+    TRUSTED_PROXY_IPS: str = "*"
 
     ML_MODELS_PATH: str = "/app/ml_models"
+    UPLOADS_DIR: str = "/app/uploads"
+
+    # Startup policy
+    RUN_DB_BOOTSTRAP: Optional[bool] = None
+    RUN_DEMO_SEED_ON_STARTUP: Optional[bool] = None
+    RUN_TECHNIQUE_SEED_ON_STARTUP: Optional[bool] = None
+    RUN_MODEL_TRAINING_ON_STARTUP: Optional[bool] = None
+
+    # API surface controls
+    EXPOSE_API_DOCS: Optional[bool] = None
+
+    # Billing
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
 
     # Fraud score thresholds for risk classification
     FRAUD_SCORE_THRESHOLD_HIGH: float = 0.75
@@ -62,10 +79,18 @@ class Settings(BaseSettings):
     GAP_DETECTOR_CASH_OUT_BOOST: float = 0.30
     GAP_DETECTOR_MERCHANT_COLLUSION_BOOST: float = 0.30
     GAP_DETECTOR_TEMPORAL_PATTERN_BOOST: float = 0.25
+    GAP_DETECTOR_SIM_SWAP_BOOST: float = 0.35
+    GAP_DETECTOR_BULK_SIM_BOOST: float = 0.25
+    GAP_DETECTOR_USSD_BOOST: float = 0.25
+    GAP_DETECTOR_CROSS_BORDER_BOOST: float = 0.30
     GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR: float = 0.0
     GAP_DETECTOR_CASH_OUT_FLOOR: float = 0.0
     GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR: float = 0.0
     GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR: float = 0.0
+    GAP_DETECTOR_SIM_SWAP_FLOOR: float = 0.0
+    GAP_DETECTOR_BULK_SIM_FLOOR: float = 0.0
+    GAP_DETECTOR_USSD_FLOOR: float = 0.0
+    GAP_DETECTOR_CROSS_BORDER_FLOOR: float = 0.0
 
     # Velocity engine rules (JSON string: [{"name": "...", "max_count": N, "window_sec": S, "score": 0.X, "reason": "..."}])
     VELOCITY_RULES: str = '[{"name": "5_in_2min", "max_count": 5, "window_sec": 120, "score": 0.9, "reason": "5+ transactions in 2 minutes"}, {"name": "10_in_10min", "max_count": 10, "window_sec": 600, "score": 0.7, "reason": "10+ transactions in 10 minutes"}, {"name": "3_large_in_1hr", "max_count": 3, "window_sec": 3600, "score": 0.8, "reason": "3+ large transactions in 1 hour", "amount_threshold": 5000}, {"name": "20_in_1hr", "max_count": 20, "window_sec": 3600, "score": 0.6, "reason": "20+ transactions in 1 hour"}, {"name": "50_in_24hr", "max_count": 50, "window_sec": 86400, "score": 0.5, "reason": "50+ transactions in 24 hours"}]'
@@ -130,6 +155,14 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]
 
     @property
+    def allowed_hosts_list(self) -> List[str]:
+        return [host.strip() for host in self.ALLOWED_HOSTS.split(",") if host.strip()]
+
+    @property
+    def trusted_proxy_ips_list(self) -> List[str]:
+        return [ip.strip() for ip in self.TRUSTED_PROXY_IPS.split(",") if ip.strip()]
+
+    @property
     def velocity_rules(self) -> list:
         import json
         return json.loads(self.VELOCITY_RULES)
@@ -156,6 +189,30 @@ class Settings(BaseSettings):
             return bool(self.STRICT_FRAUD_SCORING)
         return True if self.STRICT_FRAUD_SCORING is None else bool(self.STRICT_FRAUD_SCORING)
 
+    @property
+    def should_bootstrap_db(self) -> bool:
+        return self.ENVIRONMENT.lower() == "development" if self.RUN_DB_BOOTSTRAP is None else bool(self.RUN_DB_BOOTSTRAP)
+
+    @property
+    def should_seed_demo_data(self) -> bool:
+        return self.ENVIRONMENT.lower() == "development" if self.RUN_DEMO_SEED_ON_STARTUP is None else bool(self.RUN_DEMO_SEED_ON_STARTUP)
+
+    @property
+    def should_seed_techniques(self) -> bool:
+        return True if self.RUN_TECHNIQUE_SEED_ON_STARTUP is None else bool(self.RUN_TECHNIQUE_SEED_ON_STARTUP)
+
+    @property
+    def should_train_models_on_startup(self) -> bool:
+        return self.ENVIRONMENT.lower() == "development" if self.RUN_MODEL_TRAINING_ON_STARTUP is None else bool(self.RUN_MODEL_TRAINING_ON_STARTUP)
+
+    @property
+    def expose_api_docs(self) -> bool:
+        return self.ENVIRONMENT.lower() != "production" if self.EXPOSE_API_DOCS is None else bool(self.EXPOSE_API_DOCS)
+
+    @property
+    def is_billing_configured(self) -> bool:
+        return bool(self.STRIPE_SECRET_KEY and self.STRIPE_WEBHOOK_SECRET)
+
 
 settings = Settings()
 
@@ -164,3 +221,9 @@ if settings.ENVIRONMENT == "production":
         raise ValueError("SECRET_KEY must be set to a strong unique value in production")
     if "*" in settings.cors_origins_list:
         raise ValueError("CORS_ORIGINS must not contain '*' in production")
+    if settings.DATABASE_URL.startswith("sqlite"):
+        raise ValueError("DATABASE_URL must use PostgreSQL or another production-grade database in production")
+    if not settings.REDIS_URL:
+        raise ValueError("REDIS_URL must be set in production")
+    if "*" in settings.allowed_hosts_list:
+        raise ValueError("ALLOWED_HOSTS must not contain '*' in production")

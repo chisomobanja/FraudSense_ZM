@@ -3,7 +3,7 @@ from sqlalchemy import select
 from typing import Dict, Any
 from app.models.alert import Alert, AlertType, AlertStatus
 from app.models.technique import FraudTechnique
-from app.ml.technique_mapping import technique_for_alert_type
+from app.ml.technique_mapping import technique_for_alert_type, technique_for_gap_detector
 import structlog
 
 logger = structlog.get_logger()
@@ -36,6 +36,21 @@ def _alert_type_from_reasons(reasons: list, transaction: dict) -> AlertType:
     return AlertType.HIGH_RISK_TRANSACTION
 
 
+def _technique_for_scoring_result(scoring_result: Dict[str, Any], alert_type: AlertType) -> str | None:
+    gap_flags = scoring_result.get("gap_flags") or scoring_result.get("_gap_flags") or {}
+    if gap_flags:
+        ranked = sorted(
+            gap_flags.items(),
+            key=lambda item: float((item[1] or {}).get("score", 0.0)),
+            reverse=True,
+        )
+        for detector_name, _result in ranked:
+            technique_id = technique_for_gap_detector(detector_name)
+            if technique_id:
+                return technique_id
+    return technique_for_alert_type(alert_type)
+
+
 async def create_fraud_alert(
     db: AsyncSession,
     transaction,
@@ -56,7 +71,7 @@ async def create_fraud_alert(
         AlertType.HIGH_RISK_TRANSACTION: f"High-risk transaction: score {scoring_result['fraud_score']:.0%}",
     }
 
-    technique_public_id = technique_for_alert_type(alert_type)
+    technique_public_id = _technique_for_scoring_result(scoring_result, alert_type)
     technique_db_id = None
     if technique_public_id:
         result = await db.execute(

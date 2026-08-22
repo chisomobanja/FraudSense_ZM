@@ -16,7 +16,6 @@ import { CommunityLookup } from "./pages/CommunityLookup";
 import { CommunityReport } from "./pages/CommunityReport";
 import { CommunityApi } from "./pages/CommunityApi";
 import { CommunityOps } from "./pages/CommunityOps";
-import { Billing } from "./pages/Billing";
 import { Training } from "./pages/Training";
 import { Intelligence } from "./pages/Intelligence";
 import { Campaigns } from "./pages/Campaigns";
@@ -57,7 +56,6 @@ function AppRoutes() {
         <Route path="entities" element={<Entities />} />
         <Route path="screenshots" element={<Screenshots />} />
         <Route path="community-ops" element={<CommunityOps />} />
-        <Route path="billing" element={<Billing />} />
         <Route path="training" element={<Training />} />
         {isAdmin && <Route path="models" element={<Models />} />}
         {isAdmin && <Route path="users" element={<Users />} />}

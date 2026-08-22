@@ -37,7 +37,7 @@ export function Community() {
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="font-display text-text-primary text-xl tracking-wide">
-              FRAUDSENSE<span className="text-fraud"> ZM</span>
+              FRAUDSENSE<span className="text-fraud"> LABS</span>
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
@@ -63,7 +63,7 @@ export function Community() {
                   onClick={() => navigate("/login")}
                   className="px-4 py-2 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
                 >
-                  Request Access
+                  Research Login
                 </button>
               </div>
             )}
@@ -78,8 +78,8 @@ export function Community() {
               Check any phone number. See if it's been reported.
             </h1>
             <p className="text-text-secondary text-lg mb-10 max-w-lg leading-relaxed">
-              FraudSense ZM tracks phone numbers reported for scams across Zambia.
-              Search our community database below - no account needed.
+              FraudSense Labs is an open fraud research project tracking scam numbers reported across Zambia and the region.
+              Search the community dataset below with no account required.
             </p>
 
             <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
@@ -163,9 +163,9 @@ export function Community() {
               <div>
                 <h3 className="font-display text-lg text-text-primary mb-2">API &amp; Integrations</h3>
                 <p className="text-text-secondary text-sm leading-relaxed mb-3">
-                  Integrate real-time fraud lookup into your app, KYC flow, or lending platform.
+                  Use the community lookup API for research, prototypes, civic tooling, and defensive integrations.
                 </p>
-                <span className="text-fraud text-sm font-medium">View plans &rarr;</span>
+                <span className="text-fraud text-sm font-medium">View API docs &rarr;</span>
               </div>
             </a>
             <a
@@ -193,7 +193,7 @@ export function Community() {
               <div>
                 <h3 className="font-display text-lg text-text-primary mb-2">Browser Extension</h3>
                 <p className="text-text-secondary text-sm leading-relaxed mb-3">
-                  Install the FraudSense ZM Chrome extension. Auto-detect scam numbers on any page, right-click lookup, and one-click reporting.
+                  Install the FraudSense Labs Chrome extension. Auto-detect scam numbers on any page, right-click lookup, and one-click reporting.
                 </p>
                 <span className="text-fraud text-sm font-medium">Download Extension &rarr;</span>
               </div>
@@ -207,10 +207,10 @@ export function Community() {
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
+                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> LABS</span></span>
               </div>
               <p className="text-text-muted text-xs max-w-xs leading-relaxed">
-                A community-driven fraud intelligence platform built for Zambia and the region.
+                An open, community-driven fraud research lab building public-interest intelligence for Zambia and the region.
               </p>
             </div>
             <div className="flex gap-10 text-xs">
@@ -219,7 +219,7 @@ export function Community() {
                 <div className="space-y-1.5">
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
-                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">Open API</a>
                   <a href="/research" className="block text-text-secondary hover:text-text-primary transition-colors">Fraud TTP Matrix</a>
                   <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
@@ -235,7 +235,7 @@ export function Community() {
           </div>
           <div className="flex items-center justify-between pt-5">
             <p className="text-text-muted text-xs">
-              (c) {new Date().getFullYear()} FraudSense ZM
+              (c) {new Date().getFullYear()} FraudSense Labs
             </p>
             <div className="flex items-center gap-2 text-text-muted text-xs">
               <AlertTriangle size={11} />

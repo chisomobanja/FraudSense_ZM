@@ -35,6 +35,7 @@ FraudSense is a full-stack fraud intelligence platform composed of:
 - [module-inventory.md](/Users/banja/Desktop/FraudSense_ZM/docs/module-inventory.md)
 - [code-atlas.md](/Users/banja/Desktop/FraudSense_ZM/docs/code-atlas.md)
 - [dependency-map.md](/Users/banja/Desktop/FraudSense_ZM/docs/dependency-map.md)
+- [research-lab-workflow.md](/Users/banja/Desktop/FraudSense_ZM/docs/research-lab-workflow.md)
 
 ## Current High-Level Product Areas
 

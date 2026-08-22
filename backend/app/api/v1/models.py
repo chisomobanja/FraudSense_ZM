@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, status, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 from app.database import get_db, AsyncSessionLocal
 from app.models.user import User
@@ -16,11 +16,49 @@ from app.ml.model_versioning import (
 from app.core.auth import require_admin, get_current_user
 from app.services.community_intelligence import export_reports_for_training
 from app.config import settings
-import json, os
+from pathlib import Path
+import json, os, sys, subprocess, tempfile
 
 router = APIRouter(prefix="/models", tags=["ML Models"])
 
 COMMUNITY_INTEL_PATH = os.path.join(settings.ML_MODELS_PATH, "community_intel.json")
+REPO_ROOT = Path(__file__).resolve().parents[4]
+EVALUATION_SCRIPT_PATH = REPO_ROOT / "backend" / "scripts" / "evaluate_model_bundle.py"
+
+
+def _discover_model_bundles() -> list[dict[str, Any]]:
+    candidates = [
+        REPO_ROOT / "trained_models",
+        *sorted(REPO_ROOT.glob("trained_models_backup_*")),
+        *sorted(REPO_ROOT.glob("fraudsense_*models*")),
+    ]
+    bundles: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for path in candidates:
+        metrics_path = path / "metrics.json"
+        if not path.is_dir() or not metrics_path.exists():
+            continue
+        resolved = str(path.resolve())
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        try:
+            metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except Exception:
+            metrics = {}
+        bundles.append({
+            "name": path.name,
+            "path": resolved,
+            "version_tag": metrics.get("version_tag"),
+            "training_mode": metrics.get("training_mode"),
+            "trained_on": metrics.get("trained_on"),
+            "real_samples": metrics.get("real_samples"),
+            "synthetic_samples": metrics.get("synthetic_samples"),
+            "synthetic_only": metrics.get("synthetic_only"),
+            "public_data_only": metrics.get("public_data_only"),
+            "is_active": resolved == str(Path(settings.ML_MODELS_PATH).resolve()),
+        })
+    return bundles
 
 
 @router.get("/performance", response_model=Dict[str, Any])
@@ -249,3 +287,68 @@ async def get_gitattributes(
         "gitattributes": generate_gitattributes(),
         "instructions": "Save this content to .gitattributes in the repo root and run: git lfs track, git add .gitattributes, git commit",
     }
+
+
+@router.get("/evaluation/bundles")
+async def list_evaluation_bundles(
+    current_user: User = Depends(require_admin()),
+):
+    return _discover_model_bundles()
+
+
+@router.post("/evaluation/run")
+async def run_bundle_evaluation(
+    file: UploadFile = File(...),
+    bundle_paths: Optional[List[str]] = Form(default=None),
+    sample: Optional[int] = Form(default=None),
+    top_n: int = Form(default=20),
+    current_user: User = Depends(require_admin()),
+):
+    if not EVALUATION_SCRIPT_PATH.exists():
+        raise HTTPException(status_code=500, detail="Evaluation script is not available")
+
+    available_bundles = _discover_model_bundles()
+    available_paths = {bundle["path"] for bundle in available_bundles}
+    selected_paths = bundle_paths or [bundle["path"] for bundle in available_bundles if bundle["is_active"]] or [bundle["path"] for bundle in available_bundles]
+
+    invalid = [path for path in selected_paths if path not in available_paths]
+    if invalid:
+        raise HTTPException(status_code=400, detail=f"Unknown bundle path(s): {invalid}")
+    if not selected_paths:
+        raise HTTPException(status_code=400, detail="No model bundles available for evaluation")
+
+    suffix = Path(file.filename or "dataset.csv").suffix or ".csv"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+        temp_path = Path(handle.name)
+        content = await file.read()
+        handle.write(content)
+
+    try:
+        cmd = [
+            sys.executable,
+            str(EVALUATION_SCRIPT_PATH),
+            "--csv", str(temp_path),
+            "--top-n", str(top_n),
+            "--stdout-json",
+        ]
+        if sample:
+            cmd.extend(["--sample", str(sample)])
+        for bundle_path in selected_paths:
+            cmd.extend(["--models-dir", bundle_path])
+
+        result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO_ROOT))
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "Evaluation failed").strip()
+            raise HTTPException(status_code=500, detail=detail)
+
+        try:
+            report = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=500, detail="Evaluation report could not be parsed")
+
+        return report
+    finally:
+        try:
+            temp_path.unlink(missing_ok=True)
+        except Exception:
+            pass

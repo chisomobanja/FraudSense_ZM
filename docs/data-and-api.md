@@ -222,3 +222,15 @@ This means:
 - Screenshot annotations influence retraining
 - These are different data channels with different trust/use semantics
 
+## Offline Evaluation Workflow
+
+For research-lab bundle evaluation on CSV or TSV data, use:
+
+- [backend/scripts/evaluate_model_bundle.py](/home/chisomo/Desktop/Projects/FraudSense_ZM/backend/scripts/evaluate_model_bundle.py)
+
+This workflow is outside the REST API and is intended for:
+
+- shadow testing on real transaction exports
+- bundle-to-bundle comparison
+- measuring precision/recall when labels are available
+- generating analyst review packs from top scored rows

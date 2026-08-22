@@ -1,12 +1,14 @@
-# FraudSense - AI Fraud Intelligence Platform
+# FraudSense Labs - Open Fraud Research Platform
 
 Production-grade AI fraud detection platform built for African financial markets. Designed to start as a fraud detection service and scale into a Palantir-style data intelligence company.
 
 ## Documentation
 
-The current codebase documentation lives in [docs/README.md](/Users/banja/Desktop/FraudSense_ZM/docs/README.md).
+The current codebase documentation lives in [docs/README.md](/home/chisomo/Desktop/Projects/FraudSense_ZM/docs/README.md).
 
 Start there if you want the repo explained from the actual code instead of older project notes.
+
+Production deploy guidance lives in [docs/production-deploy.md](/home/chisomo/Desktop/Projects/FraudSense_ZM/docs/production-deploy.md).
 
 ---
 
@@ -81,10 +83,10 @@ On first run, the backend will:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | admin@fraudsense.zm | Admin@1234 |
-| Analyst | analyst@fraudsense.zm | Analyst@1234 |
-| Senior Analyst | senior@fraudsense.zm | Senior@1234 |
-| Viewer | viewer@fraudsense.zm | Viewer@1234 |
+| Super Admin | admin@fraudsenselabs.org | Admin@1234 |
+| Analyst | analyst@fraudsenselabs.org | Analyst@1234 |
+| Senior Analyst | senior@fraudsenselabs.org | Senior@1234 |
+| Viewer | viewer@fraudsenselabs.org | Viewer@1234 |
 
 ---
 

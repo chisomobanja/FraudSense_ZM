@@ -35,25 +35,25 @@ export function Login() {
       {/* Left - brand panel */}
       <div className="hidden lg:flex w-1/2 bg-surface flex-col justify-between p-12">
         <div className="flex items-center gap-3">
-          <img src="/fraudsense-logo.png" alt="FraudSense" className="h-10 w-10 object-contain" />
+          <img src="/fraudsense-logo.png" alt="FraudSense Labs" className="h-10 w-10 object-contain" />
           <div>
             <span className="font-display text-text-primary text-2xl">FRAUDSENSE</span>
-            <span className="font-display text-fraud text-2xl"> ZM</span>
+            <span className="font-display text-fraud text-2xl"> LABS</span>
           </div>
         </div>
 
         <div>
           <h2 className="font-display text-5xl text-text-primary leading-tight mb-6">
-            AI-POWERED<br />FRAUD<br />INTELLIGENCE
+            OPEN<br />FRAUD<br />RESEARCH
           </h2>
           <p className="text-text-secondary text-base leading-relaxed max-w-sm">
-            Real-time detection. Sub-100ms scoring. Built for African financial markets.
+            Community intelligence, ATT&CK-style fraud techniques, and deployable detection tooling for African mobile money ecosystems.
           </p>
 
         </div>
 
         <p className="text-text-muted text-xs">
-          © {new Date().getFullYear()} FraudSense ZM
+          © {new Date().getFullYear()} FraudSense Labs
         </p>
       </div>
 
@@ -61,13 +61,13 @@ export function Login() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <img src="/fraudsense-logo.png" alt="FraudSense" className="h-8 w-8 object-contain" />
+            <img src="/fraudsense-logo.png" alt="FraudSense Labs" className="h-8 w-8 object-contain" />
             <span className="font-display text-text-primary text-xl">FRAUDSENSE</span>
-            <span className="font-display text-fraud text-xl"> ZM</span>
+            <span className="font-display text-fraud text-xl"> LABS</span>
           </div>
 
           <h1 className="font-display text-3xl text-text-primary mb-1">SIGN IN</h1>
-          <p className="text-text-muted text-sm mb-8">Access the intelligence platform</p>
+          <p className="text-text-muted text-sm mb-8">Access the internal research platform</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -78,7 +78,7 @@ export function Login() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="analyst@fraudsense.zm"
+                placeholder="analyst@fraudsenselabs.org"
                 required
                 className="w-full bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-medium"
               />

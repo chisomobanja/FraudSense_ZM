@@ -1,47 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertTriangle, CheckCircle, Copy, Check,
+  AlertTriangle, CheckCircle, Copy, Check, Code2, Shield, Database, FlaskConical,
 } from "lucide-react";
 import axios from "axios";
 
 const BASE = import.meta.env.VITE_API_URL || "";
 const api = axios.create({ baseURL: `${BASE}/api/v1` });
-
-const TIERS = [
-  {
-    name: "Free",
-    price: "K 0",
-    limit: "100 lookups/day",
-    features: ["REST API access", "JSON response", "Community reports", "Basic risk score"],
-    highlight: false,
-    tier: "free",
-  },
-  {
-    name: "Starter",
-    price: "K 199",
-    limit: "10,000 lookups/day",
-    features: ["Everything in Free", "Fraud scoring API", "Confidence scoring", "Category breakdown", "Email support"],
-    highlight: false,
-    tier: "starter",
-  },
-  {
-    name: "Business",
-    price: "K 990",
-    limit: "100,000 lookups/day",
-    features: ["Everything in Starter", "Bulk CSV lookup", "Webhook alerts", "Case management", "Priority support", "SLA guarantee"],
-    highlight: true,
-    tier: "business",
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
-    limit: "Unlimited",
-    features: ["Everything in Business", "Whitelabel option", "Custom integrations", "On-premise deployment", "Dedicated account manager"],
-    highlight: false,
-    tier: "enterprise",
-  },
-];
 
 export function CommunityApi() {
   const navigate = useNavigate();
@@ -76,7 +41,7 @@ export function CommunityApi() {
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="font-display text-text-primary text-xl tracking-wide">
-              FRAUDSENSE<span className="text-fraud"> ZM</span>
+              FRAUDSENSE<span className="text-fraud"> LABS</span>
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
@@ -93,7 +58,7 @@ export function CommunityApi() {
               onClick={() => navigate("/login")}
               className="px-4 py-2 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
             >
-              Request Access
+              Research Login
             </button>
           </nav>
         </div>
@@ -101,52 +66,42 @@ export function CommunityApi() {
 
       <section className="bg-surface border-t border-border">
         <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">For Businesses</p>
-          <h2 className="font-display text-3xl text-text-primary mb-3">Integrate fraud intelligence via API</h2>
-          <p className="text-text-secondary text-base mb-12 max-w-2xl">
-            Add real-time fraud number lookup to your mobile money app, lending platform, or KYC flow
-            with a single API call.
+          <p className="text-fraud text-xs font-bold tracking-widest uppercase mb-3">Open Developer Access</p>
+          <h2 className="font-display text-3xl text-text-primary mb-3">Use the FraudSense Labs community lookup API</h2>
+          <p className="text-text-secondary text-base mb-10 max-w-3xl">
+            This API is part of an open fraud research project, not a direct-profit product. Use it for civic tools,
+            fraud research, newsroom workflows, prototypes, and defensive integrations. If you need higher limits for
+            legitimate research or public-interest deployments, request an expanded quota from the lab.
           </p>
 
-          <div className="grid grid-cols-4 gap-8 mb-12">
-            {TIERS.map((t) => (
-              <div
-                key={t.name}
-                className={`p-0 ${t.highlight ? "ring-1 ring-fraud rounded-md p-6" : ""}`}
-              >
-                {t.highlight && (
-                  <p className="text-fraud text-[10px] font-bold uppercase tracking-widest mb-2">Most Popular</p>
-                )}
-                <p className="font-display text-xl text-text-primary mb-1">{t.name}</p>
-                <p className="font-display text-2xl text-text-primary mb-1">{t.price}</p>
-                <p className="text-text-muted text-xs mb-0.5">/month</p>
-                <p className="text-text-muted text-xs mb-4">{t.limit}</p>
-                <ul className="space-y-1.5 mb-5">
-                  {t.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm text-text-secondary">
-                      <span className="text-safe mt-0.5 shrink-0">✓</span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={() => { setShowApiForm(true); setApiForm((f) => ({ ...f, tier: t.tier })); }}
-                  className={`w-full py-2 text-sm font-bold transition-colors ${
-                    t.highlight
-                      ? "bg-fraud text-white hover:bg-fraud/90"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {t.tier === "enterprise" ? "Contact Us" : "Get API Key"}
-                </button>
-              </div>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+            <div className="bg-elevated p-6 border border-border">
+              <Shield size={18} className="text-fraud mb-3" />
+              <p className="font-display text-lg text-text-primary mb-2">Open by default</p>
+              <p className="text-text-secondary text-sm leading-relaxed">
+                Start with a free API key for the community lookup dataset. No paid plan is required for the public API flow.
+              </p>
+            </div>
+            <div className="bg-elevated p-6 border border-border">
+              <FlaskConical size={18} className="text-fraud mb-3" />
+              <p className="font-display text-lg text-text-primary mb-2">Research-first</p>
+              <p className="text-text-secondary text-sm leading-relaxed">
+                Designed for experimentation, fraud trend monitoring, prototype integrations, and public-interest analysis.
+              </p>
+            </div>
+            <div className="bg-elevated p-6 border border-border">
+              <Database size={18} className="text-fraud mb-3" />
+              <p className="font-display text-lg text-text-primary mb-2">Quota managed</p>
+              <p className="text-text-secondary text-sm leading-relaxed">
+                Daily limits protect the shared infrastructure. Higher limits can be granted for trusted research or institutional use.
+              </p>
+            </div>
           </div>
 
           <div className="bg-elevated p-5 mb-8">
             <p className="text-text-muted text-xs uppercase tracking-wider font-semibold mb-3">Quick Start</p>
             <pre className="text-sm text-text-secondary overflow-x-auto"><code>{`curl -X GET \\
-  "${BASE || "https://api.fraudsense.zm"}/api/v1/community/lookup/+260971234567" \\
+  "${BASE || "https://api.fraudsenselabs.org"}/api/v1/community/lookup/+260971234567" \\
   -H "X-API-Key: fs_your_api_key_here"
 
 # Response
@@ -161,42 +116,52 @@ export function CommunityApi() {
 }`}</code></pre>
           </div>
 
+          <div className="flex flex-wrap items-center gap-4 mb-10">
+            <button
+              onClick={() => setShowApiForm(true)}
+              className="px-5 py-2.5 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
+            >
+              Generate Free API Key
+            </button>
+            <a
+              href="/research"
+              className="px-5 py-2.5 border border-border text-text-secondary text-sm font-medium hover:text-text-primary transition-colors"
+            >
+              Explore Fraud Matrix
+            </a>
+          </div>
+
           {showApiForm && !apiKeyResult && (
-            <div className="bg-elevated p-6 max-w-lg">
-              <p className="font-display text-lg text-text-primary mb-4">Get your API Key</p>
+            <div className="bg-elevated p-6 max-w-lg border border-border">
+              <div className="flex items-center gap-2 mb-4">
+                <Code2 size={16} className="text-fraud" />
+                <p className="font-display text-lg text-text-primary">Generate a research API key</p>
+              </div>
               <form onSubmit={handleCreateKey} className="space-y-3">
                 <div>
-                  <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Company / App Name *</label>
+                  <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Project Name *</label>
                   <input
                     required
                     value={apiForm.name}
                     onChange={(e) => setApiForm({ ...apiForm, name: e.target.value })}
-                    placeholder="e.g. MoMo Shield, KwachaSafe"
+                    placeholder="e.g. Scam Watch Zambia, newsroom prototype, KYC pilot"
                     className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Work Email *</label>
+                  <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Email *</label>
                   <input
                     required
                     type="email"
                     value={apiForm.email}
                     onChange={(e) => setApiForm({ ...apiForm, email: e.target.value })}
-                    placeholder="you@company.com"
+                    placeholder="you@fraudsenselabs.org"
                     className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">Plan</label>
-                  <select
-                    value={apiForm.tier}
-                    onChange={(e) => setApiForm({ ...apiForm, tier: e.target.value })}
-                    className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
-                  >
-                    {TIERS.filter((t) => t.tier !== "enterprise").map((t) => (
-                      <option key={t.tier} value={t.tier}>{t.name} - {t.limit}</option>
-                    ))}
-                  </select>
+                <div className="rounded border border-border bg-surface px-3 py-3 text-xs text-text-secondary leading-relaxed">
+                  Free keys are rate-limited to protect the shared dataset. If you need a higher quota for responsible
+                  research or public-interest use, contact the lab after generating your initial key.
                 </div>
                 <div className="flex gap-3 pt-2">
                   <button
@@ -220,7 +185,7 @@ export function CommunityApi() {
                 <CheckCircle size={18} className="text-safe" />
                 <p className="text-safe font-semibold">API key created</p>
               </div>
-              <p className="text-text-secondary text-sm mb-3">Copy your key now - it will not be shown again.</p>
+              <p className="text-text-secondary text-sm mb-3">Copy your key now. It will not be shown again.</p>
               <div className="flex items-center gap-2 bg-surface px-3 py-2.5 mb-4">
                 <code className="flex-1 text-xs font-mono text-text-primary break-all">{apiKeyResult.raw_key}</code>
                 <button onClick={() => copyKey(apiKeyResult.raw_key)} className="shrink-0 text-text-muted hover:text-text-primary">
@@ -228,7 +193,7 @@ export function CommunityApi() {
                 </button>
               </div>
               <p className="text-text-muted text-xs">
-                Plan: <span className="text-text-primary capitalize">{apiKeyResult.tier}</span> | Daily limit:{" "}
+                Tier: <span className="text-text-primary capitalize">{apiKeyResult.tier}</span> | Daily limit:{" "}
                 <span className="text-text-primary">{apiKeyResult.daily_limit.toLocaleString()} lookups</span>
               </p>
             </div>
@@ -241,10 +206,10 @@ export function CommunityApi() {
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
+                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> LABS</span></span>
               </div>
               <p className="text-text-muted text-xs max-w-xs leading-relaxed">
-                AI-powered fraud intelligence built for African financial markets. Zambia-based. Regionally focused.
+                Open fraud research infrastructure for Zambia and the region.
               </p>
             </div>
             <div className="flex gap-10 text-xs">
@@ -253,22 +218,23 @@ export function CommunityApi() {
                 <div className="space-y-1.5">
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
-                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">Open API</a>
                   <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>
               <div>
-                <p className="text-text-muted uppercase tracking-widest font-bold mb-2">Company</p>
+                <p className="text-text-muted uppercase tracking-widest font-bold mb-2">Lab</p>
                 <div className="space-y-1.5">
                   <button onClick={() => navigate("/login")} className="block text-text-secondary hover:text-text-primary transition-colors">Sign In</button>
                   <a href="/community" className="block text-text-secondary hover:text-text-primary transition-colors">Community Hub</a>
+                  <a href="/research" className="block text-text-secondary hover:text-text-primary transition-colors">Research Matrix</a>
                 </div>
               </div>
             </div>
           </div>
           <div className="flex items-center justify-between pt-5">
             <p className="text-text-muted text-xs">
-              (c) {new Date().getFullYear()} FraudSense ZM
+              (c) {new Date().getFullYear()} FraudSense Labs
             </p>
             <div className="flex items-center gap-2 text-text-muted text-xs">
               <AlertTriangle size={11} />

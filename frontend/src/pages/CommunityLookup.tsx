@@ -117,7 +117,7 @@ export function CommunityLookup() {
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="font-display text-text-primary text-xl tracking-wide">
-              FRAUDSENSE<span className="text-fraud"> ZM</span>
+              FRAUDSENSE<span className="text-fraud"> LABS</span>
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
@@ -134,7 +134,7 @@ export function CommunityLookup() {
               onClick={() => navigate("/login")}
               className="px-4 py-2 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
             >
-              Request Access
+              Research Login
             </button>
           </nav>
         </div>
@@ -147,8 +147,8 @@ export function CommunityLookup() {
             Check Any Zambia Phone Number for Fraud
           </h2>
           <p className="text-text-secondary text-base mb-8 max-w-xl">
-            Search our verified database of scam numbers reported across Zambia and the region.
-            Free - no account required.
+            Search the verified community dataset maintained by FraudSense Labs.
+            Free to use for public-interest research and defense.
           </p>
 
           <form onSubmit={handleLookup} className="flex gap-3 max-w-xl">
@@ -287,10 +287,10 @@ export function CommunityLookup() {
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> ZM</span></span>
+                <span className="font-display text-text-primary text-lg">FRAUDSENSE<span className="text-fraud"> LABS</span></span>
               </div>
               <p className="text-text-muted text-xs max-w-xs leading-relaxed">
-                AI-powered fraud intelligence built for African financial markets. Zambia-based. Regionally focused.
+                Open fraud research infrastructure for Zambia and the region.
               </p>
             </div>
             <div className="flex gap-10 text-xs">
@@ -299,7 +299,7 @@ export function CommunityLookup() {
                 <div className="space-y-1.5">
                   <a href="/community/lookup" className="block text-text-secondary hover:text-text-primary transition-colors">Number Lookup</a>
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
-                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">API Access</a>
+                  <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">Open API</a>
                   <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>
@@ -314,7 +314,7 @@ export function CommunityLookup() {
           </div>
           <div className="flex items-center justify-between pt-5">
             <p className="text-text-muted text-xs">
-              (c) {new Date().getFullYear()} FraudSense ZM
+              (c) {new Date().getFullYear()} FraudSense Labs
             </p>
             <div className="flex items-center gap-2 text-text-muted text-xs">
               <AlertTriangle size={11} />

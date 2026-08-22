@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { z } from "zod";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -17,25 +16,6 @@ const CUSTOM_TOOLTIP_STYLE = {
   labelStyle: { color: "#888", fontSize: 11 },
   itemStyle: { color: "#1A1A1A", fontSize: 12 },
 };
-
-const DashboardOverviewSchema = z.object({
-  total_transactions: z.number().int().nonnegative(),
-  transactions_24h: z.number().int().nonnegative(),
-  fraud_detected_24h: z.number().int().nonnegative(),
-  fraud_rate_24h: z.number().min(0).max(100),
-  open_alerts: z.number().int().nonnegative(),
-  open_cases: z.number().int().nonnegative(),
-  volume_24h_zmw: z.number().nonnegative(),
-  avg_fraud_score_24h: z.number().min(0).max(1),
-});
-
-const FraudTrendPointSchema = z.object({
-  date: z.string(),
-  total: z.number().int().nonnegative(),
-  fraud_count: z.number().int().nonnegative(),
-  avg_score: z.number().min(0).max(1),
-  fraud_rate: z.number().min(0).max(100),
-});
 
 const PHONE_REGEX = /^\+260\d{9,10}$/;
 const RATE_LIMIT_MAX = 5;
@@ -59,6 +39,33 @@ interface RecentTransaction {
   fraud_score: number;
   provider: string;
   created_at: string;
+}
+
+function isDashboardOverview(value: unknown): value is DashboardOverview {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return [
+    "total_transactions",
+    "transactions_24h",
+    "fraud_detected_24h",
+    "fraud_rate_24h",
+    "open_alerts",
+    "open_cases",
+    "volume_24h_zmw",
+    "avg_fraud_score_24h",
+  ].every((key) => typeof candidate[key] === "number");
+}
+
+function isFraudTrendPoint(value: unknown): value is FraudTrendPoint {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.date === "string" &&
+    typeof candidate.total === "number" &&
+    typeof candidate.fraud_count === "number" &&
+    typeof candidate.avg_score === "number" &&
+    typeof candidate.fraud_rate === "number"
+  );
 }
 
 export function Dashboard() {
@@ -89,10 +96,13 @@ export function Dashboard() {
       if (!overviewRes?.data || !trendRes?.data) {
         throw new Error("Invalid API response structure");
       }
-      const validatedOverview = DashboardOverviewSchema.parse(overviewRes.data);
-      const validatedTrend = Array.isArray(trendRes.data)
-        ? trendRes.data.map((point: unknown) => FraudTrendPointSchema.parse(point))
-        : trendRes.data as FraudTrendPoint[];
+      if (!isDashboardOverview(overviewRes.data)) {
+        throw new Error("Invalid dashboard overview payload");
+      }
+      const validatedOverview = overviewRes.data;
+      const validatedTrend = Array.isArray(trendRes.data) && trendRes.data.every(isFraudTrendPoint)
+        ? trendRes.data
+        : [];
       setOverview(validatedOverview);
       setTrend(validatedTrend);
       const dist = distRes.data.distribution as Record<string, number>;

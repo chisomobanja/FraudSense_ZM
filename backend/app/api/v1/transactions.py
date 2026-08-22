@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func
@@ -15,6 +16,10 @@ from app.ml.impossible_travel import detect_impossible_travel
 from app.ml.cash_out_detector import detect_cash_out
 from app.ml.merchant_collusion import detect_merchant_collusion
 from app.ml.temporal_detector import detect_temporal_pattern
+from app.ml.sim_swap_detector import detect_sim_swap
+from app.ml.bulk_sim_fabrication import detect_bulk_sim_fabrication
+from app.ml.ussd_exploitation import detect_ussd_exploitation
+from app.ml.cross_border_abuse import detect_cross_border_abuse
 from app.core.auth import get_current_user
 from app.core.websocket import ws_manager
 from app.config import settings
@@ -24,6 +29,142 @@ from app.flora.runtime import flora_runtime
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 logger = structlog.get_logger()
+
+
+def _coerce_timestamp(raw_timestamp: object) -> datetime | None:
+    if raw_timestamp is None:
+        return None
+    if isinstance(raw_timestamp, datetime):
+        return raw_timestamp if raw_timestamp.tzinfo else raw_timestamp.replace(tzinfo=timezone.utc)
+    try:
+        return datetime.fromtimestamp(float(raw_timestamp), tz=timezone.utc)
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+async def _build_gap_flags(db: AsyncSession, tx_data: dict) -> dict:
+    gap_flags = {}
+    current_timestamp = _coerce_timestamp(tx_data.get("timestamp"))
+
+    impossible_score, impossible_reasons = await detect_impossible_travel(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("latitude"),
+        tx_data.get("longitude"),
+        current_timestamp=current_timestamp,
+    )
+    if impossible_score > 0:
+        gap_flags["impossible_travel"] = {
+            "score": impossible_score, "reasons": impossible_reasons,
+            "boost": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST,
+            "floor": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
+        }
+
+    cash_out_score, cash_out_reasons = await detect_cash_out(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("receiver_account", ""),
+        tx_data.get("amount", 0),
+        tx_data.get("merchant_category"),
+        current_timestamp=current_timestamp,
+    )
+    if cash_out_score > 0:
+        gap_flags["cash_out"] = {
+            "score": cash_out_score, "reasons": cash_out_reasons,
+            "boost": settings.GAP_DETECTOR_CASH_OUT_BOOST,
+            "floor": settings.GAP_DETECTOR_CASH_OUT_FLOOR,
+        }
+
+    merchant_score, merchant_reasons = await detect_merchant_collusion(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("receiver_account", ""),
+        tx_data.get("merchant_category"),
+        tx_data.get("amount", 0),
+    )
+    if merchant_score > 0:
+        gap_flags["merchant_collusion"] = {
+            "score": merchant_score, "reasons": merchant_reasons,
+            "boost": settings.GAP_DETECTOR_MERCHANT_COLLUSION_BOOST,
+            "floor": settings.GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR,
+        }
+
+    temporal_score, temporal_reasons = await detect_temporal_pattern(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("amount", 0),
+        current_timestamp=current_timestamp,
+    )
+    if temporal_score > 0:
+        gap_flags["temporal_pattern"] = {
+            "score": temporal_score, "reasons": temporal_reasons,
+            "boost": settings.GAP_DETECTOR_TEMPORAL_PATTERN_BOOST,
+            "floor": settings.GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR,
+        }
+
+    sim_swap_score, sim_swap_reasons = await detect_sim_swap(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("amount", 0),
+        tx_data.get("device_fingerprint"),
+        tx_data.get("ip_address"),
+        tx_data.get("provider"),
+        current_timestamp=current_timestamp,
+    )
+    if sim_swap_score > 0:
+        gap_flags["sim_swap"] = {
+            "score": sim_swap_score, "reasons": sim_swap_reasons,
+            "boost": settings.GAP_DETECTOR_SIM_SWAP_BOOST,
+            "floor": settings.GAP_DETECTOR_SIM_SWAP_FLOOR,
+        }
+
+    bulk_sim_score, bulk_sim_reasons = await detect_bulk_sim_fabrication(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("device_fingerprint"),
+        tx_data.get("ip_address"),
+        current_timestamp=current_timestamp,
+    )
+    if bulk_sim_score > 0:
+        gap_flags["bulk_sim_fabrication"] = {
+            "score": bulk_sim_score, "reasons": bulk_sim_reasons,
+            "boost": settings.GAP_DETECTOR_BULK_SIM_BOOST,
+            "floor": settings.GAP_DETECTOR_BULK_SIM_FLOOR,
+        }
+
+    ussd_score, ussd_reasons = await detect_ussd_exploitation(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("amount", 0),
+        tx_data.get("payment_method"),
+        tx_data.get("device_fingerprint"),
+        current_timestamp=current_timestamp,
+    )
+    if ussd_score > 0:
+        gap_flags["ussd_exploitation"] = {
+            "score": ussd_score, "reasons": ussd_reasons,
+            "boost": settings.GAP_DETECTOR_USSD_BOOST,
+            "floor": settings.GAP_DETECTOR_USSD_FLOOR,
+        }
+
+    cross_border_score, cross_border_reasons = await detect_cross_border_abuse(
+        db,
+        tx_data.get("sender_account", ""),
+        tx_data.get("receiver_account", ""),
+        tx_data.get("amount", 0),
+        tx_data.get("currency"),
+        tx_data.get("location_country"),
+        tx_data.get("location_city"),
+        current_timestamp=current_timestamp,
+    )
+    if cross_border_score > 0:
+        gap_flags["cross_border_abuse"] = {
+            "score": cross_border_score, "reasons": cross_border_reasons,
+            "boost": settings.GAP_DETECTOR_CROSS_BORDER_BOOST,
+            "floor": settings.GAP_DETECTOR_CROSS_BORDER_FLOOR,
+        }
+
+    return gap_flags
 
 
 @router.post("/score", response_model=TransactionScore, status_code=status.HTTP_200_OK)
@@ -42,54 +183,7 @@ async def score_single_transaction(
     )
     tx_data["_community_flags"] = community_flags
 
-    # Run gap technique detectors (FZ-T024, FZ-T035, FZ-T052, FZ-T053)
-    gap_flags = {}
-    impossible_score, impossible_reasons = await detect_impossible_travel(
-        db, tx_data.get("sender_account", ""),
-        tx_data.get("latitude"), tx_data.get("longitude"),
-    )
-    if impossible_score > 0:
-        gap_flags["impossible_travel"] = {
-            "score": impossible_score, "reasons": impossible_reasons,
-            "boost": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST,
-            "floor": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
-        }
-
-    cash_out_score, cash_out_reasons = await detect_cash_out(
-        db, tx_data.get("sender_account", ""),
-        tx_data.get("receiver_account", ""),
-        tx_data.get("amount", 0), tx_data.get("merchant_category"),
-    )
-    if cash_out_score > 0:
-        gap_flags["cash_out"] = {
-            "score": cash_out_score, "reasons": cash_out_reasons,
-            "boost": settings.GAP_DETECTOR_CASH_OUT_BOOST,
-            "floor": settings.GAP_DETECTOR_CASH_OUT_FLOOR,
-        }
-
-    merchant_score, merchant_reasons = await detect_merchant_collusion(
-        db, tx_data.get("sender_account", ""),
-        tx_data.get("receiver_account", ""),
-        tx_data.get("merchant_category"), tx_data.get("amount", 0),
-    )
-    if merchant_score > 0:
-        gap_flags["merchant_collusion"] = {
-            "score": merchant_score, "reasons": merchant_reasons,
-            "boost": settings.GAP_DETECTOR_MERCHANT_COLLUSION_BOOST,
-            "floor": settings.GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR,
-        }
-
-    temporal_score, temporal_reasons = await detect_temporal_pattern(
-        db, tx_data.get("sender_account", ""), tx_data.get("amount", 0),
-    )
-    if temporal_score > 0:
-        gap_flags["temporal_pattern"] = {
-            "score": temporal_score, "reasons": temporal_reasons,
-            "boost": settings.GAP_DETECTOR_TEMPORAL_PATTERN_BOOST,
-            "floor": settings.GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR,
-        }
-
-    tx_data["_gap_flags"] = gap_flags
+    tx_data["_gap_flags"] = await _build_gap_flags(db, tx_data)
 
     ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
     try:
@@ -99,6 +193,7 @@ async def score_single_transaction(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+    scoring["gap_flags"] = tx_data.get("_gap_flags", {})
     flora_precheck = await evaluate_precheck(db, {
         "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
         "source": "transaction",
@@ -213,53 +308,7 @@ async def batch_score(
         )
         tx_data["_community_flags"] = community_flags
 
-        gap_flags = {}
-        impossible_score, impossible_reasons = await detect_impossible_travel(
-            db, tx_data.get("sender_account", ""),
-            tx_data.get("latitude"), tx_data.get("longitude"),
-        )
-        if impossible_score > 0:
-            gap_flags["impossible_travel"] = {
-                "score": impossible_score, "reasons": impossible_reasons,
-                "boost": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST,
-                "floor": settings.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
-            }
-
-        cash_out_score, cash_out_reasons = await detect_cash_out(
-            db, tx_data.get("sender_account", ""),
-            tx_data.get("receiver_account", ""),
-            tx_data.get("amount", 0), tx_data.get("merchant_category"),
-        )
-        if cash_out_score > 0:
-            gap_flags["cash_out"] = {
-                "score": cash_out_score, "reasons": cash_out_reasons,
-                "boost": settings.GAP_DETECTOR_CASH_OUT_BOOST,
-                "floor": settings.GAP_DETECTOR_CASH_OUT_FLOOR,
-            }
-
-        merchant_score, merchant_reasons = await detect_merchant_collusion(
-            db, tx_data.get("sender_account", ""),
-            tx_data.get("receiver_account", ""),
-            tx_data.get("merchant_category"), tx_data.get("amount", 0),
-        )
-        if merchant_score > 0:
-            gap_flags["merchant_collusion"] = {
-                "score": merchant_score, "reasons": merchant_reasons,
-                "boost": settings.GAP_DETECTOR_MERCHANT_COLLUSION_BOOST,
-                "floor": settings.GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR,
-            }
-
-        temporal_score, temporal_reasons = await detect_temporal_pattern(
-            db, tx_data.get("sender_account", ""), tx_data.get("amount", 0),
-        )
-        if temporal_score > 0:
-            gap_flags["temporal_pattern"] = {
-                "score": temporal_score, "reasons": temporal_reasons,
-                "boost": settings.GAP_DETECTOR_TEMPORAL_PATTERN_BOOST,
-                "floor": settings.GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR,
-            }
-
-        tx_data["_gap_flags"] = gap_flags
+        tx_data["_gap_flags"] = await _build_gap_flags(db, tx_data)
 
         ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
         try:
@@ -269,6 +318,7 @@ async def batch_score(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=str(exc),
             ) from exc
+        scoring["gap_flags"] = tx_data.get("_gap_flags", {})
         flora_precheck = await evaluate_precheck(db, {
             "tenant_id": tx_data.get("tenant_id"),
             "source": "transaction",

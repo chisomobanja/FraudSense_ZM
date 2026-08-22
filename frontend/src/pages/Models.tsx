@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { modelsApi } from "../services/api";
 import { Header } from "../components/Layout/Header";
 import { PageLoader } from "../components/Common/Spinner";
@@ -10,7 +10,11 @@ import {
   Activity,
   ShieldCheck,
   Zap,
-  BarChart3
+  BarChart3,
+  FlaskConical,
+  Upload,
+  FileSpreadsheet,
+  Beaker
 } from "lucide-react";
 import { 
   BarChart, 
@@ -22,6 +26,7 @@ import {
   ResponsiveContainer 
 } from "recharts";
 import clsx from "clsx";
+import type { EvaluationBundle, MultiBundleEvaluationReport } from "../types";
 
 interface PerformanceData {
   model_version: string;
@@ -54,20 +59,31 @@ interface ModelVersion {
 export function Models() {
   const [data, setData] = useState<PerformanceData | null>(null);
   const [history, setHistory] = useState<ModelVersion[]>([]);
+  const [bundles, setBundles] = useState<EvaluationBundle[]>([]);
   const [loading, setLoading] = useState(true);
   const [retraining, setRetraining] = useState(false);
   const [rollingBack, setRollingBack] = useState<string | null>(null);
   const [retrainMsg, setRetrainMsg] = useState("");
+  const [evaluationFile, setEvaluationFile] = useState<File | null>(null);
+  const [selectedBundles, setSelectedBundles] = useState<string[]>([]);
+  const [evaluationSample, setEvaluationSample] = useState("5000");
+  const [evaluating, setEvaluating] = useState(false);
+  const [evaluationReport, setEvaluationReport] = useState<MultiBundleEvaluationReport | null>(null);
+  const [evaluationError, setEvaluationError] = useState("");
+  const evalFileRef = useRef<HTMLInputElement>(null);
 
   async function fetchData() {
     setLoading(true);
     try {
-      const [pRes, hRes] = await Promise.all([
+      const [pRes, hRes, bRes] = await Promise.all([
         modelsApi.performance(),
-        modelsApi.history()
+        modelsApi.history(),
+        modelsApi.evaluationBundles(),
       ]);
       setData(pRes.data);
       setHistory(hRes.data);
+      setBundles(bRes.data);
+      setSelectedBundles((prev) => prev.length > 0 ? prev : (bRes.data.filter((bundle: EvaluationBundle) => bundle.is_active).map((bundle: EvaluationBundle) => bundle.path)));
     } catch (err) {
       console.error("Failed to fetch model data", err);
     } finally {
@@ -100,6 +116,39 @@ export function Models() {
       alert("Rollback failed.");
     } finally {
       setRollingBack(null);
+    }
+  }
+
+  function toggleBundle(path: string) {
+    setSelectedBundles((prev) =>
+      prev.includes(path) ? prev.filter((item) => item !== path) : [...prev, path]
+    );
+  }
+
+  async function runEvaluation() {
+    if (!evaluationFile) {
+      setEvaluationError("Choose a labeled or unlabeled CSV/TSV file first.");
+      return;
+    }
+    if (selectedBundles.length === 0) {
+      setEvaluationError("Select at least one model bundle to compare.");
+      return;
+    }
+    setEvaluating(true);
+    setEvaluationError("");
+    try {
+      const sampleValue = Number(evaluationSample);
+      const res = await modelsApi.evaluate(
+        evaluationFile,
+        selectedBundles,
+        Number.isFinite(sampleValue) && sampleValue > 0 ? sampleValue : undefined,
+        15
+      );
+      setEvaluationReport(res.data);
+    } catch (err: any) {
+      setEvaluationError(err?.response?.data?.detail || "Evaluation failed.");
+    } finally {
+      setEvaluating(false);
     }
   }
 
@@ -295,6 +344,157 @@ export function Models() {
                       )}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-border pt-8">
+            <div className="flex items-center gap-2 mb-2">
+              <FlaskConical size={16} className="text-fraud" />
+              <h3 className="text-xs font-bold uppercase tracking-widest text-text-muted">Pilot Evaluation Lab</h3>
+            </div>
+            <p className="text-sm text-text-secondary max-w-3xl mb-6 leading-relaxed">
+              Upload a real transaction CSV or TSV and compare available model bundles in shadow mode. This is the safest
+              stakeholder workflow: no blocking, no live decisions, just measurable evidence of how each bundle behaves on the same sample.
+            </p>
+
+            <div className="grid grid-cols-1 xl:grid-cols-[0.95fr_1.05fr] gap-8">
+              <div>
+                <div className="border border-border p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-4">1. Select Bundles</p>
+                  <div className="space-y-3 mb-5">
+                    {bundles.map((bundle) => (
+                      <label key={bundle.path} className="flex items-start gap-3 border border-border px-4 py-3 cursor-pointer hover:bg-[#F9FAFB]">
+                        <input
+                          type="checkbox"
+                          checked={selectedBundles.includes(bundle.path)}
+                          onChange={() => toggleBundle(bundle.path)}
+                          className="mt-1"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-semibold text-text-primary">{bundle.name}</span>
+                            {bundle.is_active && <span className="text-[9px] font-bold uppercase tracking-widest text-safe">Active</span>}
+                          </div>
+                          <p className="text-[11px] text-text-secondary font-mono mt-1">
+                            {bundle.version_tag || "unknown"} · {bundle.training_mode || "unknown"}
+                          </p>
+                          <p className="text-[11px] text-text-muted mt-1">
+                            trained_on {(bundle.trained_on ?? 0).toLocaleString()} · real {(bundle.real_samples ?? 0).toLocaleString()} · synthetic {(bundle.synthetic_samples ?? 0).toLocaleString()}
+                          </p>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-3">2. Upload Dataset</p>
+                  <div
+                    onClick={() => evalFileRef.current?.click()}
+                    className="border border-dashed border-border p-6 text-center cursor-pointer hover:border-[#1A1A1A] transition-colors"
+                  >
+                    <Upload size={20} className="mx-auto mb-2 text-text-muted" />
+                    <p className="text-sm text-text-primary">{evaluationFile ? evaluationFile.name : "Choose a CSV or TSV evaluation file"}</p>
+                    <p className="text-[11px] text-text-muted mt-1">Include `is_fraud` if you want precision/recall metrics.</p>
+                    <input
+                      ref={evalFileRef}
+                      type="file"
+                      accept=".csv,.tsv"
+                      className="hidden"
+                      onChange={(e) => setEvaluationFile(e.target.files?.[0] || null)}
+                    />
+                  </div>
+
+                  <div className="mt-5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-text-muted mb-2">3. Sample Size</label>
+                    <input
+                      value={evaluationSample}
+                      onChange={(e) => setEvaluationSample(e.target.value)}
+                      placeholder="5000"
+                      className="w-full border border-border px-3 py-2 text-sm text-text-primary bg-transparent"
+                    />
+                  </div>
+
+                  <button
+                    onClick={runEvaluation}
+                    disabled={evaluating}
+                    className="mt-5 w-full py-3 bg-fraud text-white text-[10px] font-bold uppercase tracking-widest hover:bg-[#cc0f22] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {evaluating ? <RefreshCw size={14} className="animate-spin" /> : <Beaker size={14} />}
+                    {evaluating ? "Running Evaluation..." : "Run Shadow Evaluation"}
+                  </button>
+
+                  {evaluationError && (
+                    <div className="mt-4 text-xs text-fraud border border-fraud/30 px-3 py-2">
+                      {evaluationError}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="border border-border p-5 min-h-[420px]">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-4">Evaluation Output</p>
+                  {!evaluationReport ? (
+                    <div className="h-full flex items-center justify-center text-center text-sm text-text-muted">
+                      Upload a dataset to generate a stakeholder-safe shadow report across the selected bundles.
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-3 text-xs text-text-secondary border-b border-border pb-4">
+                        <FileSpreadsheet size={14} className="text-text-muted" />
+                        <span>{evaluationReport.dataset.rows.toLocaleString()} rows</span>
+                        <span>·</span>
+                        <span>{evaluationReport.dataset.labeled_rows.toLocaleString()} labeled</span>
+                      </div>
+
+                      {evaluationReport.bundle_reports.map((report) => {
+                        const shadow = report.evaluation_metrics?.shadow_high_risk;
+                        return (
+                          <div key={report.bundle.path} className="border border-border">
+                            <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-sm font-semibold text-text-primary">
+                                  {report.bundle.version_tag || "unknown"} · {report.bundle.training_mode || "unknown"}
+                                </p>
+                                <p className="text-[11px] text-text-muted mt-1">
+                                  mean score {report.score_summary.mean_score.toFixed(3)} · high {(report.score_summary.high_rate * 100).toFixed(1)}% · critical {(report.score_summary.critical_rate * 100).toFixed(1)}%
+                                </p>
+                              </div>
+                            </div>
+                            <div className="p-4 grid grid-cols-2 gap-3 text-xs">
+                              <div className="border border-border p-3">
+                                <p className="text-text-muted uppercase tracking-widest text-[9px] mb-1">Shadow Precision</p>
+                                <p className="font-display text-lg text-text-primary">{shadow?.precision != null ? (shadow.precision * 100).toFixed(1) : "-"}%</p>
+                              </div>
+                              <div className="border border-border p-3">
+                                <p className="text-text-muted uppercase tracking-widest text-[9px] mb-1">Shadow Recall</p>
+                                <p className="font-display text-lg text-text-primary">{shadow?.recall != null ? (shadow.recall * 100).toFixed(1) : "-"}%</p>
+                              </div>
+                              <div className="border border-border p-3">
+                                <p className="text-text-muted uppercase tracking-widest text-[9px] mb-1">F1</p>
+                                <p className="font-display text-lg text-text-primary">{shadow?.f1 != null ? (shadow.f1 * 100).toFixed(1) : "-"}%</p>
+                              </div>
+                              <div className="border border-border p-3">
+                                <p className="text-text-muted uppercase tracking-widest text-[9px] mb-1">Alerts / 1000</p>
+                                <p className="font-display text-lg text-text-primary">{shadow?.alerts_per_1000 != null ? shadow.alerts_per_1000.toFixed(1) : "-"}</p>
+                              </div>
+                            </div>
+                            <div className="px-4 pb-4">
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-2">Top Reasons</p>
+                              <div className="flex flex-wrap gap-2">
+                                {report.top_reasons.slice(0, 6).map((reason) => (
+                                  <span key={reason.reason} className="px-2 py-1 border border-border text-[11px] text-text-secondary">
+                                    {reason.reason} ({reason.count})
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

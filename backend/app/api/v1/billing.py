@@ -19,6 +19,7 @@ from app.schemas.subscription import (
     UpdateBillingInfo,
 )
 from app.core.auth import get_current_user, require_admin
+from app.config import settings
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
 logger = structlog.get_logger()
@@ -163,6 +164,12 @@ async def create_checkout_session(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if settings.ENVIRONMENT.lower() == "production" and not settings.is_billing_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Billing is not configured for production yet. Set Stripe secrets or hide paid checkout.",
+        )
+
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User not associated with a tenant")
 
@@ -187,6 +194,12 @@ async def billing_portal(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if settings.ENVIRONMENT.lower() == "production" and not settings.is_billing_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Billing portal is unavailable until Stripe is configured.",
+        )
+
     if not current_user.tenant_id:
         raise HTTPException(status_code=400, detail="User not associated with a tenant")
     sub = await _get_or_create_subscription(current_user.tenant_id, db)
@@ -241,5 +254,11 @@ async def admin_list_subscriptions(
 async def stripe_webhook_placeholder(
     db: AsyncSession = Depends(get_db),
 ):
+    if settings.ENVIRONMENT.lower() == "production" and not settings.is_billing_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Stripe webhook endpoint is disabled until billing is configured.",
+        )
+
     logger.info("stripe_webhook_received", message="Stripe webhook endpoint — not yet integrated")
     return {"status": "received", "message": "Stripe integration pending. Contact sales@fraudsense.zm"}

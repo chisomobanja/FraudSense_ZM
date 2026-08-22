@@ -1,0 +1,23 @@
+[
+  {
+    "version": "20260821_132208",
+    "timestamp": "2026-08-21T13:22:08.899345+00:00",
+    "samples": 210000,
+    "accuracy": 0.9407443716284428,
+    "manifest": {
+      "fraud_classifier": "classifier_20260821_132208.pkl",
+      "anomaly_detector": "anomaly_20260821_132208.pkl",
+      "anomaly_scaler": "anomaly_20260821_132208_scaler.pkl",
+      "behavioral_model": "behavioral_20260821_132208.pkl",
+      "random_forest": "random_forest.pkl",
+      "lightgbm": "lightgbm_classifier.pkl",
+      "neural_network_keras": "neural_network.keras",
+      "neural_network_scaler": "neural_network_scaler.pkl",
+      "autoencoder": "autoencoder.pkl",
+      "autoencoder_scaler": "autoencoder_scaler.pkl",
+      "fraud_graph": "fraud_graph.pkl",
+      "advanced_graph": "advanced_graph.pkl",
+      "knowledge_graph": "knowledge_graph.pkl"
+    }
+  }
+]

@@ -61,6 +61,19 @@ export function createModelsApi(api: AxiosInstance) {
     retrain: () => api.post("/models/retrain"),
     history: () => api.get("/models/history"),
     rollback: (versionTag: string) => api.post(`/models/rollback/${versionTag}`),
+    evaluationBundles: () => api.get("/models/evaluation/bundles"),
+    evaluate: (file: File, bundlePaths: string[], sample?: number, topN: number = 20) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      bundlePaths.forEach((path) => fd.append("bundle_paths", path));
+      if (sample) {
+        fd.append("sample", String(sample));
+      }
+      fd.append("top_n", String(topN));
+      return api.post("/models/evaluation/run", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+    },
   };
 }
 

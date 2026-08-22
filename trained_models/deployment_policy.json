@@ -1,0 +1,6 @@
+{
+  "mode": "shadow_manual_review",
+  "automatic_blocking": false,
+  "reason": "Synthetic/public-information-only training data",
+  "created_at": "2026-08-21T13:22:46.935831+00:00"
+}

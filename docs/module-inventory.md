@@ -6,6 +6,11 @@ It lists the main source files, what each file owns, and the key symbols extract
 
 ## Backend App Inventory
 
+### Research and evaluation scripts
+
+- [backend/scripts/evaluate_model_bundle.py](/home/chisomo/Desktop/Projects/FraudSense_ZM/backend/scripts/evaluate_model_bundle.py)
+  Shadow-mode bundle comparison and real-data evaluation for the fraud research lab
+
 ### Core runtime
 
 - [config.py](/Users/banja/Desktop/FraudSense_ZM/backend/app/config.py)
@@ -198,4 +203,3 @@ It lists the main source files, what each file owns, and the key symbols extract
 
 - [types/index.ts](/Users/banja/Desktop/FraudSense_ZM/frontend/src/types/index.ts)
   risk/status union types plus interfaces for user, transaction, alert, case, dashboard, community, and API key data
-

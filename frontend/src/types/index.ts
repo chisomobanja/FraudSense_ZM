@@ -112,6 +112,92 @@ export interface DashboardOverview {
   avg_fraud_score_24h: number;
 }
 
+export interface EvaluationBundle {
+  name: string;
+  path: string;
+  version_tag?: string;
+  training_mode?: string;
+  trained_on?: number;
+  real_samples?: number;
+  synthetic_samples?: number;
+  synthetic_only?: boolean;
+  public_data_only?: boolean;
+  is_active: boolean;
+}
+
+export interface EvaluationMetricBlock {
+  threshold?: number;
+  accuracy?: number;
+  precision?: number;
+  recall?: number;
+  f1?: number;
+  alerts_per_1000?: number;
+  auc?: number | null;
+}
+
+export interface BundleEvaluationReport {
+  bundle: {
+    path: string;
+    version_tag?: string;
+    training_mode?: string;
+    trained_on?: number;
+    real_samples?: number;
+    synthetic_samples?: number;
+    synthetic_only?: boolean;
+    public_data_only?: boolean;
+  };
+  dataset: {
+    path: string;
+    rows: number;
+    labeled_rows: number;
+    header_mapping: Record<string, string>;
+  };
+  score_summary: {
+    mean_score: number;
+    max_score: number;
+    min_score: number;
+    critical_rate: number;
+    high_rate: number;
+    medium_rate: number;
+    low_rate: number;
+  };
+  evaluation_metrics: {
+    labeled_rows?: number;
+    fraud_rate?: number;
+    shadow_high_risk?: EvaluationMetricBlock;
+    classifier_threshold?: EvaluationMetricBlock;
+  };
+  top_reasons: { reason: string; count: number }[];
+  flagged_breakdown: {
+    providers: { provider: string; count: number }[];
+    merchant_categories: { merchant_category: string; count: number }[];
+  };
+  top_alerts: {
+    row_index: number;
+    score: number;
+    classifier_score: number;
+    risk_level: string;
+    sender_account: string;
+    receiver_account: string;
+    amount: number;
+    provider?: string;
+    merchant_category?: string;
+    label?: boolean | null;
+    reasons: string[];
+  }[];
+  limitations: string[];
+}
+
+export interface MultiBundleEvaluationReport {
+  dataset: {
+    path: string;
+    rows: number;
+    labeled_rows: number;
+    header_mapping: Record<string, string>;
+  };
+  bundle_reports: BundleEvaluationReport[];
+}
+
 export type FloraDeploymentType = "normal" | "extension" | "api" | "embedded" | "agent";
 export type FloraDeploymentStatus = "active" | "degraded" | "inactive";
 export type FloraEnrollmentStatus = "active" | "revoked" | "expired";

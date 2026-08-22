@@ -12,7 +12,6 @@ import {
   LogOut,
   BookOpen,
   Database,
-  CreditCard,
   BarChart3,
   Search,
   Shield,
@@ -30,7 +29,6 @@ const NAV_ITEMS = [
   { to: "/screenshots", icon: Camera, label: "Annotation" },
   { to: "/training", icon: BarChart3, label: "Training" },
   { to: "/models", icon: Brain, label: "ML Models" },
-  { to: "/billing", icon: CreditCard, label: "Billing" },
   { to: "/users", icon: Users, label: "Users" },
   { to: "/intelligence", icon: Search, label: "Intelligence" },
   { to: "/leads", icon: Fingerprint, label: "Lead Intel" },
@@ -51,10 +49,10 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-6">
         <div className="flex items-center gap-2.5">
-          <img src="/fraudsense-logo.png" alt="FraudSense" className="h-8 w-8 object-contain" />
+          <img src="/fraudsense-logo.png" alt="FraudSense Labs" className="h-8 w-8 object-contain" />
           <div>
             <span className="font-display text-text-primary text-lg tracking-wide">FRAUDSENSE</span>
-            <span className="font-display text-fraud text-lg tracking-wide"> ZM</span>
+            <span className="font-display text-fraud text-lg tracking-wide"> LABS</span>
           </div>
         </div>
       </div>

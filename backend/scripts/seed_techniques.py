@@ -93,11 +93,11 @@ TECHNIQUES = [
         "tactic_id": "FZ-TA001",
         "name": "SIM Swap",
         "description": "Attacker convinces mobile network provider to transfer a victim's phone number to a SIM card they control, gaining access to SMS-based authentication. Most common mobile money fraud type in Zambia (UNZA study, 2024). Real case: ABSA K2.8M theft facilitated by illegal Airtel SIM replacement (News Diggers, 2025). ZICTA now restricts SIM registration to 10 per person and blocks 90,000 fraud-linked SIMs annually.",
-        "status": "gap",
-        "detection_methods": [],
+        "status": "active",
+        "detection_methods": ["sim_swap_detector", "behavioral_model"],
         "indicators": ["sudden loss of network service", "SIM change notification from provider", "tx from new device immediately after SIM change", "multiple SIM swaps on same identity"],
         "mitigations": ["SIM change alerts via secondary channel", "provider API integration", "cooling period after SIM change", "in-person verification for SIM replacement"],
-        "data_sources": ["provider_api", "network_events", "sim_change_logs"],
+        "data_sources": ["transaction_history", "device_fingerprint", "ip_address", "provider_api", "network_events", "sim_change_logs"],
     },
     {
         "technique_id": "FZ-T005",
@@ -396,33 +396,33 @@ TECHNIQUES = [
         "tactic_id": "FZ-TA006",
         "name": "Bulk SIM Account Fabrication",
         "description": "Mass registration of SIM cards under stolen or fabricated NRC (National Registration Card) numbers to create a pool of anonymous accounts for fraud operations. The Golden Top syndicate used 13,000+ SIM cards operating from a single Lusaka location (AP, 2024). ZICTA deactivated 2.1 million fraudulently registered SIMs and now restricts registrations to 10 per person. Pre-registered SIMs sold on the black market feed this technique.",
-        "status": "gap",
-        "detection_methods": [],
+        "status": "active",
+        "detection_methods": ["bulk_sim_fabrication", "entity_resolution"],
         "indicators": ["multiple accounts sharing same device fingerprint", "accounts registered in rapid succession from same IP", "SIM registration under different names but same handwriting/photo background", "accounts with no organic usage pattern before fraud activity"],
         "mitigations": ["SIM registration limits (10 per NRC)", "biometric SIM registration enforcement", "bulk registration anomaly detection", "NRC verification against national database"],
-        "data_sources": ["sim_registration_db", "device_fingerprint", "account_creation_logs", "nfc_biometric_data"],
+        "data_sources": ["device_fingerprint", "ip_address", "transaction_history", "sim_registration_db", "account_creation_logs", "nfc_biometric_data"],
     },
     {
         "technique_id": "FZ-T056",
         "tactic_id": "FZ-TA006",
         "name": "USSD Channel Exploitation",
         "description": "Attacks targeting the USSD channel — the primary mobile money interface in Zambia (MTN *126#, Airtel *121#, Zamtel *121#). Exploits include brute-force PIN attempts via automated USSD dialing, USSD session interception through rogue apps, timeout manipulation to authorize unintended transactions, and social engineering of users into dialing malicious USSD codes (*294# ATM skimming variant). 79% of Zambians targeted by mobile fraud (TransUnion 2024) with USSD-based phishing as a primary vector.",
-        "status": "gap",
-        "detection_methods": [],
+        "status": "active",
+        "detection_methods": ["ussd_exploitation", "velocity_engine"],
         "indicators": ["multiple failed PIN attempts via USSD", "USSD session duration anomalies", "concurrent USSD sessions from different devices on same account", "rapid USSD menu navigation consistent with scripting", "*294# or non-standard USSD codes dialed before transaction"],
         "mitigations": ["USSD rate limiting per account", "PIN lockout after N failed attempts", "USSD session timeout enforcement", "user education on malicious USSD codes", "carrier-grade USSD firewall"],
-        "data_sources": ["ussd_session_logs", "pin_attempt_history", "network_events", "carrier_api"],
+        "data_sources": ["payment_method", "transaction_timestamps", "device_fingerprint", "ussd_session_logs", "pin_attempt_history", "network_events", "carrier_api"],
     },
     {
         "technique_id": "FZ-T057",
         "tactic_id": "FZ-TA006",
         "name": "Cross-Border Mobile Money Abuse",
         "description": "Exploiting cross-border mobile money corridors to move illicit funds across Zambia's eight international borders (DRC, Tanzania, Malawi, Mozambique, Zimbabwe, Botswana, Namibia, Angola). FIC has flagged cross-border mobile money flows as high-risk for money laundering. Mobile money remittance corridors (e.g., Zambia-DRC along the Copperbelt) are used to layer funds beyond the reach of domestic transaction monitoring.",
-        "status": "gap",
-        "detection_methods": [],
+        "status": "active",
+        "detection_methods": ["cross_border_abuse", "impossible_travel"],
         "indicators": ["cross-border mobile money transfer", "transaction from border-region IP/geo", "account receiving inbound cross-border tx followed by rapid domestic cash-out", "round-trip pattern: outbound cross-border followed by inbound from different corridor"],
         "mitigations": ["cross-border transaction monitoring", "border region geo-velocity checks", "FIC cross-border reporting compliance", "SADC regional fraud intelligence sharing"],
-        "data_sources": ["cross_border_tx_logs", "ip_geolocation", "provider_api", "fic_reports"],
+        "data_sources": ["location_country", "location_city", "currency", "account_numbers", "cross_border_tx_logs", "ip_geolocation", "provider_api", "fic_reports"],
     },
 ]
 
@@ -501,12 +501,18 @@ DETECTIONS = [
     # FZ-T054 - Agent Wallet Layering
     {"technique_id": "FZ-T054", "engine_name": "graph_analyzer", "rule_name": "agent_intermediate_hop", "score": 0.8},
     {"technique_id": "FZ-T054", "engine_name": "velocity_engine", "rule_name": "agent_wallet_volume", "score": 0.7},
+    # FZ-T004 - SIM Swap
+    {"technique_id": "FZ-T004", "engine_name": "sim_swap_detector", "rule_name": "device_ip_provider_churn", "score": 0.8},
+    {"technique_id": "FZ-T004", "engine_name": "behavioral_model", "rule_name": "post_channel_change_takeover_pattern", "score": 0.6},
     # FZ-T055 - Bulk SIM Account Fabrication
-    # (no detection engine yet — provider API needed)
+    {"technique_id": "FZ-T055", "engine_name": "bulk_sim_fabrication", "rule_name": "shared_device_ip_cluster", "score": 0.8},
+    {"technique_id": "FZ-T055", "engine_name": "entity_resolution", "rule_name": "shared_infrastructure_linkage", "score": 0.6},
     # FZ-T056 - USSD Channel Exploitation
-    # (no detection engine yet — carrier API needed)
+    {"technique_id": "FZ-T056", "engine_name": "ussd_exploitation", "rule_name": "rapid_ussd_burst", "score": 0.75},
+    {"technique_id": "FZ-T056", "engine_name": "velocity_engine", "rule_name": "ussd_script_pattern", "score": 0.5},
     # FZ-T057 - Cross-Border Mobile Money Abuse
-    # (no detection engine yet — provider API needed)
+    {"technique_id": "FZ-T057", "engine_name": "cross_border_abuse", "rule_name": "foreign_corridor_proxy", "score": 0.8},
+    {"technique_id": "FZ-T057", "engine_name": "impossible_travel", "rule_name": "border_corridor_context", "score": 0.5},
 ]
 
 

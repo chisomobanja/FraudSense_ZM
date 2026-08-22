@@ -10,16 +10,17 @@ from typing import Iterable
 import structlog
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api.v1 import (
     alerts,
     auth,
-    billing,
     cases,
     community,
     dashboard,
@@ -46,7 +47,7 @@ from app.flora.runtime import flora_runtime
 
 logger = structlog.get_logger()
 API_PREFIX = "/api/v1"
-UPLOADS_DIR = os.environ.get("UPLOADS_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "uploads"))
+UPLOADS_DIR = settings.UPLOADS_DIR
 SCREENSHOTS_DIR = os.path.join(UPLOADS_DIR, "screenshots")
 
 
@@ -58,14 +59,21 @@ class StartupCoordinator:
     async def initialize(self) -> None:
         os.makedirs(self._uploads_dir, exist_ok=True)
         os.makedirs(self._screenshots_dir, exist_ok=True)
-        # Ensure ML_MODELS_PATH is a writable relative path in dev
-        if settings.ENVIRONMENT == "development":
+        # Ensure schema exists for local/dev SQLite workflows.
+        if settings.should_bootstrap_db:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
-            os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
+        os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
         model_manager.load_all()
         model_manager.validate_critical_readiness()
-        await seed_all()
+        if settings.should_seed_demo_data:
+            await seed_all()
+        if settings.should_seed_techniques:
+            try:
+                from scripts.seed_techniques import seed as seed_technique_registry
+                await seed_technique_registry()
+            except Exception as exc:
+                logger.warning("technique_registry_seed_failed", error=str(exc))
         flora_runtime.start()
         # Write feature_stats.json after seed data is available
         if not os.path.exists(FEATURE_STATS_PATH):
@@ -102,7 +110,6 @@ def _versioned_routers() -> Iterable:
         community.router,
         screenshots.router,
         research.router,
-        billing.router,
         training.router,
         intelligence.router,
         leads.router,
@@ -127,13 +134,15 @@ def create_app() -> FastAPI:
         title="FraudSense API",
         description="Production-grade AI fraud detection platform for African financial markets",
         version=settings.VERSION,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if settings.expose_api_docs else None,
+        redoc_url="/redoc" if settings.expose_api_docs else None,
         lifespan=lifespan,
     )
 
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxy_ips_list)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts_list)
 
     @app.middleware("http")
     async def check_model_updates(request: Request, call_next):
@@ -164,6 +173,7 @@ def create_app() -> FastAPI:
         from app.ml.ab_testing import ab_testing
         return {
             "status": "healthy" if model_manager.loaded_at else "degraded",
+            "environment": settings.ENVIRONMENT,
             "version": settings.VERSION,
             "models_loaded": model_manager.loaded_at is not None,
             "critical_models_ready": model_manager.get_readiness(),

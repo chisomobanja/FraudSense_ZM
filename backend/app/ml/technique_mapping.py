@@ -86,6 +86,10 @@ GAP_DETECTOR_TO_TECHNIQUE: dict[str, str] = {
     "cash_out": "FZ-T052",
     "merchant_collusion": "FZ-T035",
     "temporal_pattern": "FZ-T053",
+    "sim_swap": "FZ-T004",
+    "bulk_sim_fabrication": "FZ-T055",
+    "ussd_exploitation": "FZ-T056",
+    "cross_border_abuse": "FZ-T057",
 }
 
 
