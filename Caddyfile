@@ -1,0 +1,7 @@
+fraudsenselabs.com, www.fraudsenselabs.com {
+    reverse_proxy nginx:80
+}
+
+blog.fraudsenselabs.com {
+    reverse_proxy blog:80
+}

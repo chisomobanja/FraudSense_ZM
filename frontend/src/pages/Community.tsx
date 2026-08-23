@@ -41,12 +41,14 @@ export function Community() {
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
+            <a href="/research" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Research</a>
+            <a href="https://blog.fraudsenselabs.com" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Blog</a>
             <a href="/community/lookup" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Lookup</a>
             <a href="/community/report" className="text-sm text-text-secondary hover:text-text-primary transition-colors">Report</a>
             <a href="/community/api" className="text-sm text-text-secondary hover:text-text-primary transition-colors">API</a>
             {user ? (
               <button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/app")}
                 className="px-4 py-2 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
               >
                 Go to Platform &rarr;
@@ -81,6 +83,21 @@ export function Community() {
               FraudSense Labs is an open fraud research project tracking scam numbers reported across Zambia and the region.
               Search the community dataset below with no account required.
             </p>
+
+            <div className="flex flex-wrap gap-3 mb-8">
+              <a
+                href="/research"
+                className="px-5 py-3 bg-fraud text-white text-sm font-bold hover:bg-fraud/90 transition-colors"
+              >
+                Open Research Matrix
+              </a>
+              <a
+                href="https://blog.fraudsenselabs.com"
+                className="px-5 py-3 border border-border text-text-primary text-sm font-bold hover:border-fraud/60 transition-colors"
+              >
+                Read the Blog
+              </a>
+            </div>
 
             <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
               <div className="flex-1 flex items-center bg-elevated border border-border focus-within:border-fraud transition-colors">
@@ -184,6 +201,21 @@ export function Community() {
               </div>
             </a>
             <a
+              href="https://blog.fraudsenselabs.com"
+              className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
+            >
+              <div className="shrink-0 mt-1">
+                <BarChart3 size={20} className="text-fraud" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg text-text-primary mb-2">Threat Research Blog</h3>
+                <p className="text-text-secondary text-sm leading-relaxed mb-3">
+                  Publish advisories, scam breakdowns, fraud trend reports, and product updates at a dedicated public subdomain.
+                </p>
+                <span className="text-fraud text-sm font-medium">Visit Blog &rarr;</span>
+              </div>
+            </a>
+            <a
               href="/extension.zip"
               className="flex items-start gap-5 bg-surface p-8 border border-border hover:border-fraud/50 transition-colors"
             >
@@ -221,6 +253,7 @@ export function Community() {
                   <a href="/community/report" className="block text-text-secondary hover:text-text-primary transition-colors">Report a Scam</a>
                   <a href="/community/api" className="block text-text-secondary hover:text-text-primary transition-colors">Open API</a>
                   <a href="/research" className="block text-text-secondary hover:text-text-primary transition-colors">Fraud TTP Matrix</a>
+                  <a href="https://blog.fraudsenselabs.com" className="block text-text-secondary hover:text-text-primary transition-colors">Threat Research Blog</a>
                   <a href="/extension.zip" className="block text-text-secondary hover:text-text-primary transition-colors">Browser Extension</a>
                 </div>
               </div>

@@ -21,21 +21,21 @@ import {
 import clsx from "clsx";
 
 const NAV_ITEMS = [
-  { to: "/", icon: LayoutDashboard, label: "Dashboard", exact: true },
-  { to: "/transactions", icon: ArrowLeftRight, label: "Transactions" },
-  { to: "/alerts", icon: Bell, label: "Alerts" },
-  { to: "/cases", icon: FolderOpen, label: "Cases" },
-  { to: "/entities", icon: Network, label: "Entities" },
-  { to: "/screenshots", icon: Camera, label: "Annotation" },
-  { to: "/training", icon: BarChart3, label: "Training" },
-  { to: "/models", icon: Brain, label: "ML Models" },
-  { to: "/users", icon: Users, label: "Users" },
-  { to: "/intelligence", icon: Search, label: "Intelligence" },
-  { to: "/leads", icon: Fingerprint, label: "Lead Intel" },
-  { to: "/flora", icon: Sprout, label: "Flora" },
-  { to: "/research", icon: BookOpen, label: "Research" },
-  { to: "/community-ops", icon: Database, label: "Community Ops" },
-  { to: "/campaigns", icon: Shield, label: "Campaigns" },
+  { to: "/app", icon: LayoutDashboard, label: "Dashboard", exact: true },
+  { to: "/app/transactions", icon: ArrowLeftRight, label: "Transactions" },
+  { to: "/app/alerts", icon: Bell, label: "Alerts" },
+  { to: "/app/cases", icon: FolderOpen, label: "Cases" },
+  { to: "/app/entities", icon: Network, label: "Entities" },
+  { to: "/app/screenshots", icon: Camera, label: "Annotation" },
+  { to: "/app/training", icon: BarChart3, label: "Training" },
+  { to: "/app/models", icon: Brain, label: "ML Models" },
+  { to: "/app/users", icon: Users, label: "Users" },
+  { to: "/app/intelligence", icon: Search, label: "Intelligence" },
+  { to: "/app/leads", icon: Fingerprint, label: "Lead Intel" },
+  { to: "/app/flora", icon: Sprout, label: "Flora" },
+  { to: "/app/research", icon: BookOpen, label: "Research" },
+  { to: "/app/community-ops", icon: Database, label: "Community Ops" },
+  { to: "/app/campaigns", icon: Shield, label: "Campaigns" },
 ];
 
 export function Sidebar() {
@@ -61,8 +61,8 @@ export function Sidebar() {
       <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
         {NAV_ITEMS.map(({ to, icon: Icon, label, exact }) => {
           const isActive = exact ? location.pathname === to : location.pathname.startsWith(to);
-          if (to === "/users" && !isAdmin) return null;
-          if (to === "/models" && !isAdmin) return null;
+          if (to === "/app/users" && !isAdmin) return null;
+          if (to === "/app/models" && !isAdmin) return null;
           // research is visible to all roles
 
           return (
@@ -81,7 +81,7 @@ export function Sidebar() {
                 className={isActive ? "text-fraud" : "text-text-muted"}
               />
               {label}
-              {to === "/alerts" && <AlertBadge />}
+              {to === "/app/alerts" && <AlertBadge />}
             </NavLink>
           );
         })}

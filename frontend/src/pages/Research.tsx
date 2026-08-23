@@ -88,6 +88,28 @@ export function Research() {
 
   return (
     <div className="fade-in pb-16">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8 border-b border-border pb-5">
+        <div>
+          <p className="text-xs text-text-muted uppercase tracking-wider font-semibold mb-1">
+            Public Research
+          </p>
+          <h1 className="font-display text-2xl text-text-primary tracking-wide">
+            FRAUDSENSE MATRIX
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <a href="/" className="text-text-secondary hover:text-text-primary transition-colors">Home</a>
+          <a href="/community/lookup" className="text-text-secondary hover:text-text-primary transition-colors">Lookup</a>
+          <a href="https://blog.fraudsenselabs.com" className="text-text-secondary hover:text-text-primary transition-colors">Blog</a>
+          <a
+            href="/login"
+            className="px-4 py-2 border border-border text-text-primary hover:border-fraud/60 transition-colors"
+          >
+            Analyst Sign In
+          </a>
+        </div>
+      </div>
+
       <div className="mb-8">
         <p className="text-xs text-text-muted uppercase tracking-wider font-semibold mb-1">
           Research

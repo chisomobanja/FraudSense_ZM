@@ -13,7 +13,7 @@ export function Login() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user) navigate("/", { replace: true });
+    if (user) navigate("/app", { replace: true });
   }, [user, navigate]);
 
   async function handleSubmit(e: FormEvent) {

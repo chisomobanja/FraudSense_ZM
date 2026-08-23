@@ -25,7 +25,7 @@ import { Flora } from "./pages/Flora";
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
-  if (!user) return <Navigate to="/community" replace />;
+  if (!user) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -36,13 +36,14 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/" element={<Community />} />
       <Route path="/community" element={<Community />} />
       <Route path="/community/lookup" element={<CommunityLookup />} />
       <Route path="/community/report" element={<CommunityReport />} />
       <Route path="/community/api" element={<CommunityApi />} />
       <Route path="/research" element={<Research />} />
       <Route
-        path="/"
+        path="/app"
         element={
           <RequireAuth>
             <Layout />
@@ -64,8 +65,9 @@ function AppRoutes() {
         <Route path="leads" element={<Leads />} />
         <Route path="flora" element={<Flora />} />
         <Route path="research" element={<Research />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

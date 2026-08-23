@@ -93,6 +93,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  blog:
+    build:
+      context: ./blog
+      dockerfile: Dockerfile
+    container_name: fraudsense_blog
+    restart: unless-stopped
+
   nginx:
     image: nginx:alpine
     container_name: fraudsense_proxy
@@ -100,10 +107,24 @@ services:
       - frontend
       - backend
     ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: fraudsense_caddy
+    depends_on:
+      - nginx
+      - blog
+    ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     restart: unless-stopped
 
 volumes:
@@ -112,3 +133,5 @@ volumes:
   neo4j_data:
   uploads:
   db_backups:
+  caddy_data:
+  caddy_config:
