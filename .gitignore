@@ -57,3 +57,7 @@ data/zambia_synthetic*/
 # Retrain notebook output
 retrain_output/
 trained_models/paysim_dataset.csv
+
+#secrets
+.env.production
+*.bak
