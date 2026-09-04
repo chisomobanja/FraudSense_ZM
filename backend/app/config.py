@@ -1,3 +1,4 @@
+from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 from typing import List, Optional
 
@@ -15,6 +16,8 @@ INSECURE_NEO4J_PASSWORDS = {
 
 
 class Settings(BaseSettings):
+    model_config = ConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
+
     APP_NAME: str = "FraudSense Labs"
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
@@ -184,10 +187,6 @@ class Settings(BaseSettings):
             "autoencoder": self.SCORE_WEIGHT_AUTOENCODER,
             "advanced_graph": self.SCORE_WEIGHT_ADVANCED_GRAPH,
         }
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
 
     @property
     def is_strict_fraud_scoring(self) -> bool:

@@ -1,7 +1,18 @@
 import os
 # Set ML_MODELS_PATH before any app.ml imports resolve FEATURE_STATS_PATH
 if "ML_MODELS_PATH" not in os.environ:
-    os.environ["ML_MODELS_PATH"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ml_models_dev")
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.abspath(os.path.join(app_dir, "..", ".."))
+    preferred_bundle_dirs = [
+        os.path.join(repo_root, "trained_models"),
+        os.path.join(app_dir, "..", "ml_models_dev"),
+    ]
+    for candidate in preferred_bundle_dirs:
+        if os.path.exists(os.path.join(candidate, "metrics.json")):
+            os.environ["ML_MODELS_PATH"] = candidate
+            break
+    else:
+        os.environ["ML_MODELS_PATH"] = preferred_bundle_dirs[-1]
 
 from contextlib import asynccontextmanager
 from datetime import datetime
