@@ -8,7 +8,7 @@ from app.models.alert import Alert, AlertStatus, AlertType
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.alert import AlertRead, AlertResolve
-from app.core.auth import get_current_user, require_analyst
+from app.core.auth import get_current_user, require_analyst, scope_query_to_tenant, ensure_record_tenant_access
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
@@ -23,13 +23,15 @@ async def list_alerts(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    q = select(Alert).order_by(Alert.priority, desc(Alert.created_at)).offset(skip).limit(limit)
+    q = select(Alert)
+    q = scope_query_to_tenant(q, Alert, current_user)
     if status_filter:
         q = q.where(Alert.status == status_filter)
     if alert_type:
         q = q.where(Alert.alert_type == alert_type)
     if min_score is not None:
         q = q.where(Alert.fraud_score >= min_score)
+    q = q.order_by(Alert.priority, desc(Alert.created_at)).offset(skip).limit(limit)
     result = await db.execute(q)
     return result.scalars().all()
 
@@ -40,7 +42,9 @@ async def get_alert(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Alert).where(Alert.id == alert_id))
+    result = await db.execute(
+        scope_query_to_tenant(select(Alert), Alert, current_user).where(Alert.id == alert_id)
+    )
     alert = result.scalar_one_or_none()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -54,7 +58,9 @@ async def resolve_alert(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst()),
 ):
-    result = await db.execute(select(Alert).where(Alert.id == alert_id))
+    result = await db.execute(
+        scope_query_to_tenant(select(Alert), Alert, current_user).where(Alert.id == alert_id)
+    )
     alert = result.scalar_one_or_none()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -68,6 +74,7 @@ async def resolve_alert(
         tx_result = await db.execute(select(Transaction).where(Transaction.id == alert.transaction_id))
         tx = tx_result.scalar_one_or_none()
         if tx:
+            ensure_record_tenant_access(current_user, tx)
             tx.is_fraud_confirmed = payload.is_fraud_confirmed
 
     await db.commit()
@@ -82,13 +89,13 @@ async def alert_stats(
 ):
     from sqlalchemy import func
     result = await db.execute(
-        select(Alert.status, func.count(Alert.id).label("count"))
+        scope_query_to_tenant(select(Alert.status, func.count(Alert.id).label("count")), Alert, current_user)
         .group_by(Alert.status)
     )
     by_status = {row.status.value: row.count for row in result}
 
     type_result = await db.execute(
-        select(Alert.alert_type, func.count(Alert.id).label("count"))
+        scope_query_to_tenant(select(Alert.alert_type, func.count(Alert.id).label("count")), Alert, current_user)
         .group_by(Alert.alert_type)
         .order_by(desc("count"))
         .limit(5)

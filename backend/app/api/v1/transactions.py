@@ -20,7 +20,7 @@ from app.ml.sim_swap_detector import detect_sim_swap
 from app.ml.bulk_sim_fabrication import detect_bulk_sim_fabrication
 from app.ml.ussd_exploitation import detect_ussd_exploitation
 from app.ml.cross_border_abuse import detect_cross_border_abuse
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, scope_query_to_tenant, resolve_tenant_id_for_write
 from app.core.websocket import ws_manager
 from app.config import settings
 import structlog
@@ -174,6 +174,7 @@ async def score_single_transaction(
     current_user: User = Depends(get_current_user),
 ):
     tx_data = payload.model_dump()
+    tx_data["tenant_id"] = resolve_tenant_id_for_write(current_user, tx_data.get("tenant_id"))
 
     # Check sender/receiver against verified community scam reports before ML scoring.
     community_flags = await check_community_reports(
@@ -301,6 +302,7 @@ async def batch_score(
 
     for tx_create in payload.transactions:
         tx_data = tx_create.model_dump()
+        tx_data["tenant_id"] = resolve_tenant_id_for_write(current_user, tx_data.get("tenant_id"))
         community_flags = await check_community_reports(
             db,
             sender_account=tx_data.get("sender_account", ""),
@@ -320,7 +322,7 @@ async def batch_score(
             ) from exc
         scoring["gap_flags"] = tx_data.get("_gap_flags", {})
         flora_precheck = await evaluate_precheck(db, {
-            "tenant_id": tx_data.get("tenant_id"),
+            "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
             "source": "transaction",
             "event_type": "transaction_precheck",
             "correlation_id": ab_tx_id,
@@ -405,11 +407,12 @@ async def list_transactions(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    q = select(Transaction).order_by(desc(Transaction.created_at)).offset(skip).limit(limit)
+    q = scope_query_to_tenant(select(Transaction), Transaction, current_user)
     if risk_level:
         q = q.where(Transaction.risk_level == risk_level)
     if status:
         q = q.where(Transaction.status == status)
+    q = q.order_by(desc(Transaction.created_at)).offset(skip).limit(limit)
     result = await db.execute(q)
     return result.scalars().all()
 
@@ -420,7 +423,9 @@ async def get_transaction(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Transaction).where(Transaction.id == transaction_id))
+    result = await db.execute(
+        scope_query_to_tenant(select(Transaction), Transaction, current_user).where(Transaction.id == transaction_id)
+    )
     tx = result.scalar_one_or_none()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")

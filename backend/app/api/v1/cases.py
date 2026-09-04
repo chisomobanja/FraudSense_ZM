@@ -8,7 +8,12 @@ from app.database import get_db
 from app.models.case import Case, CaseStatus, CasePriority, CaseNote
 from app.models.user import User
 from app.schemas.case import CaseCreate, CaseRead, CaseUpdate, CaseNoteCreate, CaseNoteRead
-from app.core.auth import get_current_user, require_analyst
+from app.core.auth import (
+    get_current_user,
+    require_analyst,
+    scope_query_to_tenant,
+    resolve_tenant_id_for_write,
+)
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
 
@@ -32,7 +37,7 @@ async def create_case(
         subject_account=payload.subject_account,
         suspect_accounts=payload.suspect_accounts,
         tags=payload.tags,
-        tenant_id=payload.tenant_id,
+        tenant_id=resolve_tenant_id_for_write(current_user, payload.tenant_id),
     )
     db.add(case)
     await db.commit()
@@ -46,7 +51,7 @@ async def case_stats(
     current_user: User = Depends(get_current_user),
 ):
     result = await db.execute(
-        select(Case.status, func.count(Case.id)).group_by(Case.status)
+        scope_query_to_tenant(select(Case.status, func.count(Case.id)), Case, current_user).group_by(Case.status)
     )
     by_status = {row[0].value: row[1] for row in result}
     return {"by_status": by_status, "total": sum(by_status.values())}
@@ -65,14 +70,13 @@ async def list_cases(
     q = (
         select(Case)
         .options(selectinload(Case.notes))
-        .order_by(Case.priority, desc(Case.created_at))
-        .offset(skip)
-        .limit(limit)
     )
+    q = scope_query_to_tenant(q, Case, current_user)
     if status_filter:
         q = q.where(Case.status == status_filter)
     if priority:
         q = q.where(Case.priority == priority)
+    q = q.order_by(Case.priority, desc(Case.created_at)).offset(skip).limit(limit)
     result = await db.execute(q)
     return result.scalars().all()
 
@@ -85,7 +89,7 @@ async def get_case(
 ):
     from sqlalchemy.orm import selectinload
     result = await db.execute(
-        select(Case).options(selectinload(Case.notes)).where(Case.id == case_id)
+        scope_query_to_tenant(select(Case).options(selectinload(Case.notes)), Case, current_user).where(Case.id == case_id)
     )
     case = result.scalar_one_or_none()
     if not case:
@@ -102,7 +106,7 @@ async def update_case(
 ):
     from sqlalchemy.orm import selectinload
     result = await db.execute(
-        select(Case).options(selectinload(Case.notes)).where(Case.id == case_id)
+        scope_query_to_tenant(select(Case).options(selectinload(Case.notes)), Case, current_user).where(Case.id == case_id)
     )
     case = result.scalar_one_or_none()
     if not case:
@@ -126,7 +130,7 @@ async def add_note(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_analyst()),
 ):
-    result = await db.execute(select(Case).where(Case.id == case_id))
+    result = await db.execute(scope_query_to_tenant(select(Case), Case, current_user).where(Case.id == case_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Case not found")
 
@@ -151,7 +155,7 @@ async def analyse_case(
 ):
     from app.services.case_analysis import analyse_case as run_analysis
 
-    result = await db.execute(select(Case).where(Case.id == case_id))
+    result = await db.execute(scope_query_to_tenant(select(Case), Case, current_user).where(Case.id == case_id))
     case = result.scalar_one_or_none()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")

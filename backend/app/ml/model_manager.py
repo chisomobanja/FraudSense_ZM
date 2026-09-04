@@ -172,15 +172,21 @@ class ModelManager:
             "knowledge_graph": knowledge_graph.is_loaded,
         }
 
+    def get_missing_critical_models(self) -> list[str]:
+        readiness = self.get_readiness()
+        return [
+            name for name in ("fraud_classifier", "anomaly_detector", "behavioral_model", "graph_analyzer")
+            if not readiness.get(name)
+        ]
+
+    def are_critical_models_ready(self) -> bool:
+        return not self.get_missing_critical_models()
+
     def validate_critical_readiness(self) -> None:
         if not settings.is_strict_fraud_scoring:
             return
 
-        readiness = self.get_readiness()
-        missing = [
-            name for name in ("fraud_classifier", "anomaly_detector", "behavioral_model", "graph_analyzer")
-            if not readiness.get(name)
-        ]
+        missing = self.get_missing_critical_models()
         if missing:
             raise RuntimeError(f"critical_models_not_loaded: {', '.join(missing)}")
 

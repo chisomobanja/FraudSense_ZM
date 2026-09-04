@@ -2,6 +2,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.sql import Select
 from app.database import get_db
 from app.models.user import User, UserRole
 from app.core.security import decode_access_token
@@ -50,3 +51,37 @@ def require_admin():
 
 def require_analyst():
     return require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ANALYST)
+
+
+def is_global_super_admin(user: User) -> bool:
+    return user.role == UserRole.SUPER_ADMIN and not user.tenant_id
+
+
+def get_actor_tenant_id(user: User) -> str | None:
+    return None if is_global_super_admin(user) else user.tenant_id
+
+
+def resolve_tenant_id_for_write(current_user: User, requested_tenant_id: str | None = None) -> str | None:
+    if is_global_super_admin(current_user):
+        return requested_tenant_id
+
+    if current_user.tenant_id and requested_tenant_id and requested_tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant writes are not allowed.",
+        )
+    return current_user.tenant_id or requested_tenant_id
+
+
+def scope_query_to_tenant(query: Select, model, current_user: User) -> Select:
+    tenant_id = get_actor_tenant_id(current_user)
+    if tenant_id is not None and hasattr(model, "tenant_id"):
+        return query.where(model.tenant_id == tenant_id)
+    return query
+
+
+def ensure_record_tenant_access(current_user: User, record) -> None:
+    tenant_id = get_actor_tenant_id(current_user)
+    record_tenant_id = getattr(record, "tenant_id", None)
+    if tenant_id is not None and record_tenant_id != tenant_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")

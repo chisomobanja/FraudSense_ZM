@@ -59,10 +59,16 @@ class StartupCoordinator:
     async def initialize(self) -> None:
         os.makedirs(self._uploads_dir, exist_ok=True)
         os.makedirs(self._screenshots_dir, exist_ok=True)
-        # Ensure schema exists for local/dev SQLite workflows.
-        if settings.should_bootstrap_db:
+        # Ensure schema exists only for local SQLite/dev workflows.
+        if settings.should_create_schema_at_startup:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+        elif settings.should_bootstrap_db:
+            logger.info(
+                "startup_schema_autocreate_skipped",
+                reason="alembic_managed_or_non_sqlite",
+                environment=settings.ENVIRONMENT,
+            )
         os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
         model_manager.load_all()
         model_manager.validate_critical_readiness()
@@ -171,11 +177,14 @@ def create_app() -> FastAPI:
     async def health():
         from app.ml.drift_detector import drift_detector
         from app.ml.ab_testing import ab_testing
+        critical_ready = model_manager.are_critical_models_ready()
         return {
-            "status": "healthy" if model_manager.loaded_at else "degraded",
+            "status": "healthy" if critical_ready else "degraded",
             "environment": settings.ENVIRONMENT,
             "version": settings.VERSION,
             "models_loaded": model_manager.loaded_at is not None,
+            "critical_models_loaded": critical_ready,
+            "missing_critical_models": model_manager.get_missing_critical_models(),
             "critical_models_ready": model_manager.get_readiness(),
             "data_drift_ready": drift_detector.is_ready(),
             "ab_testing_enabled": ab_testing.is_enabled(),

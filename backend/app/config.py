@@ -7,6 +7,12 @@ INSECURE_SECRET_KEYS = {
     "supersecretkey_change_in_production_please",
 }
 
+INSECURE_NEO4J_PASSWORDS = {
+    "password",
+    "neo4j",
+    "changeme",
+}
+
 
 class Settings(BaseSettings):
     APP_NAME: str = "FraudSense Labs"
@@ -194,6 +200,12 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT.lower() == "development" if self.RUN_DB_BOOTSTRAP is None else bool(self.RUN_DB_BOOTSTRAP)
 
     @property
+    def should_create_schema_at_startup(self) -> bool:
+        # In production, Alembic owns schema evolution. Startup-time create_all is
+        # limited to local SQLite/dev workflows to avoid drift and enum conflicts.
+        return self.should_bootstrap_db and self.DATABASE_URL.startswith("sqlite")
+
+    @property
     def should_seed_demo_data(self) -> bool:
         return self.ENVIRONMENT.lower() == "development" if self.RUN_DEMO_SEED_ON_STARTUP is None else bool(self.RUN_DEMO_SEED_ON_STARTUP)
 
@@ -227,3 +239,9 @@ if settings.ENVIRONMENT == "production":
         raise ValueError("REDIS_URL must be set in production")
     if "*" in settings.allowed_hosts_list:
         raise ValueError("ALLOWED_HOSTS must not contain '*' in production")
+    if settings.NEO4J_PASSWORD in INSECURE_NEO4J_PASSWORDS:
+        raise ValueError("NEO4J_PASSWORD must be changed from the default in production")
+    if settings.should_seed_demo_data:
+        raise ValueError("RUN_DEMO_SEED_ON_STARTUP must be false in production")
+    if settings.should_train_models_on_startup:
+        raise ValueError("RUN_MODEL_TRAINING_ON_STARTUP must be false in production")
