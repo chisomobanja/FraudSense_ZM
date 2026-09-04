@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+backend/.venv/
 venv/
 .env
 *.env
@@ -14,6 +15,9 @@ backend/ml_models/*.pkl
 backend/ml_models/*.joblib
 ml_models/*.pkl
 ml_models/*.joblib
+trained_models/
+trained_models_backup_*/
+fraudsense_zambia_synthetic_v1_models_*/
 
 # Frontend
 frontend/node_modules/
@@ -31,6 +35,8 @@ installer/src/*.spec
 # Docker volumes / data
 postgres_data/
 redis_data/
+backend/uploads/
+backend/backups/
 
 # OS
 .DS_Store
@@ -49,6 +55,11 @@ merged_training_data.csv
 datasets/
 datasets/.~*.csv#
 data/zambia_synthetic*/
+backend/data/real_seeded_training/
+!backend/data/zambia_public_scam_seeds.json
+*.db
+backend/fraudsense_dev.db
+feature_stats.json
 
 # PyInstaller
 *.spec
@@ -56,7 +67,6 @@ data/zambia_synthetic*/
 
 # Retrain notebook output
 retrain_output/
-trained_models/paysim_dataset.csv
 
 #secrets
 .env.production

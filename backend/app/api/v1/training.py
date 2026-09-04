@@ -119,11 +119,18 @@ ALIASES = {
     "label": "is_fraud",
     "target": "is_fraud",
     "class": "is_fraud",
+    "isfraud": "is_fraud",
     "sender": "sender_account",
+    "nameorig": "sender_account",
+    "name_orig": "sender_account",
     "receiver": "receiver_account",
     "recipient": "receiver_account",
+    "namedest": "receiver_account",
+    "name_dest": "receiver_account",
     "from": "sender_account",
     "to": "receiver_account",
+    "type": "merchant_category",
+    "transaction_type": "merchant_category",
 }
 
 

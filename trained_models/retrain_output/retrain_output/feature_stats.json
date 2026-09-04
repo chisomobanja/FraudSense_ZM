@@ -1,9 +1,0 @@
-{
-  "mean_amount": 180811.16655015,
-  "std_amount": 329179.1404530858,
-  "median_amount": 68721.045,
-  "max_amount": 10000000.0,
-  "min_amount": 0.32,
-  "total_transactions": 200000,
-  "fraud_rate": 0.000735
-}
