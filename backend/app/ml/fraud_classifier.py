@@ -160,7 +160,7 @@ class FraudClassifier:
         Raises:
             ValueError: If transaction dict missing required fields
         """
-        if not self.is_loaded:
+        if not self.is_loaded or self.model is None:
             return settings.FRAUD_CLASSIFIER_FAIL_SCORE, ["model_not_loaded"]
 
         features = extract_features(transaction).reshape(1, -1)

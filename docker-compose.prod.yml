@@ -67,7 +67,9 @@ services:
       OPENBLAS_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
       NUMEXPR_NUM_THREADS: "2"
-      UVICORN_WORKERS: 2
+      # The ML bundle includes large graph artifacts. A single worker keeps
+      # startup deterministic on modest VPS memory and avoids duplicate loads.
+      UVICORN_WORKERS: 1
     volumes:
       - ./trained_models:/app/ml_models:ro
       - uploads:/app/uploads

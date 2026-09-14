@@ -24,6 +24,7 @@ router = APIRouter(prefix="/models", tags=["ML Models"])
 COMMUNITY_INTEL_PATH = os.path.join(settings.ML_MODELS_PATH, "community_intel.json")
 REPO_ROOT = Path(__file__).resolve().parents[4]
 EVALUATION_SCRIPT_PATH = REPO_ROOT / "backend" / "scripts" / "evaluate_model_bundle.py"
+TRAINING_SCRIPT_PATH = REPO_ROOT / "backend" / "scripts" / "train_models.py"
 
 
 def _discover_model_bundles() -> list[dict[str, Any]]:
@@ -85,7 +86,7 @@ async def _retrain_task():
         logger.info("community_intel_exported", report_count=len(reports))
 
         result = subprocess.run(
-            [sys.executable, "/app/scripts/train_models.py", "--force"],
+            [sys.executable, str(TRAINING_SCRIPT_PATH), "--force"],
             capture_output=True, text=True, timeout=600,
         )
         if result.returncode != 0:

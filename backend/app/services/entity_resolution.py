@@ -1,12 +1,20 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from typing import Optional
+import inspect
 from app.models.entity import Entity, EntityType, EntityRelationship
 from app.models.transaction import Transaction
 from app.ml.knowledge_graph import knowledge_graph
 import structlog
 
 logger = structlog.get_logger()
+
+
+async def _scalar_one_or_none(result):
+    value = result.scalar_one_or_none()
+    if inspect.isawaitable(value):
+        return await value
+    return value
 
 
 async def upsert_entity(
@@ -22,7 +30,7 @@ async def upsert_entity(
             and_(Entity.entity_type == entity_type, Entity.external_id == external_id)
         )
     )
-    entity = result.scalar_one_or_none()
+    entity = await _scalar_one_or_none(result)
 
     if entity:
         entity.transaction_count += 1
@@ -68,7 +76,7 @@ async def link_entities(
             )
         )
     )
-    existing = result.scalar_one_or_none()
+    existing = await _scalar_one_or_none(result)
 
     if existing:
         existing.strength = min(existing.strength + strength * 0.1, 1.0)

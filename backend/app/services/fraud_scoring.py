@@ -20,6 +20,10 @@ from app.services.scoring_engine import (
 
 
 class _ClassifierRouter:
+    @property
+    def is_loaded(self) -> bool:
+        return bool(enhanced_classifier.is_loaded or fraud_classifier.is_loaded)
+
     def predict(self, transaction: Dict[str, Any]) -> tuple:
         if enhanced_classifier.is_loaded:
             features = extract_features(transaction)

@@ -36,14 +36,15 @@ class Settings(BaseSettings):
     ALLOWED_HOSTS: str = "localhost,127.0.0.1"
     TRUSTED_PROXY_IPS: str = "*"
 
-    ML_MODELS_PATH: str = "/app/ml_models"
-    UPLOADS_DIR: str = "/app/uploads"
+    ML_MODELS_PATH: str = "ml_models"
+    UPLOADS_DIR: str = "/tmp/fraudsense_uploads"
 
     # Startup policy
     RUN_DB_BOOTSTRAP: Optional[bool] = None
     RUN_DEMO_SEED_ON_STARTUP: Optional[bool] = None
     RUN_TECHNIQUE_SEED_ON_STARTUP: Optional[bool] = None
     RUN_MODEL_TRAINING_ON_STARTUP: Optional[bool] = None
+    LOAD_OPTIONAL_ML_ON_STARTUP: bool = False
 
     # API surface controls
     EXPOSE_API_DOCS: Optional[bool] = None
@@ -165,7 +166,10 @@ class Settings(BaseSettings):
 
     @property
     def allowed_hosts_list(self) -> List[str]:
-        return [host.strip() for host in self.ALLOWED_HOSTS.split(",") if host.strip()]
+        hosts = [host.strip() for host in self.ALLOWED_HOSTS.split(",") if host.strip()]
+        if self.ENVIRONMENT.lower() != "production":
+            hosts.extend(["test", "testserver"])
+        return list(dict.fromkeys(hosts))
 
     @property
     def trusted_proxy_ips_list(self) -> List[str]:

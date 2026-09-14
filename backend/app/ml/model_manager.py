@@ -47,10 +47,21 @@ class ModelManager:
 
         required["behavioral_model"] = behavioral_model.load(os.path.join(os.path.dirname(METRICS_PATH), beh_name))
         required["graph_analyzer"] = graph_analyzer.load()
-        enhanced_classifier.load()
-        autoencoder_detector.load()
-        advanced_graph_analyzer.load()
-        knowledge_graph.load()
+        if settings.LOAD_OPTIONAL_ML_ON_STARTUP:
+            enhanced_classifier.load()
+            autoencoder_detector.load()
+            advanced_graph_analyzer.load()
+            knowledge_graph.load()
+        else:
+            logger.info(
+                "optional_ml_startup_skipped",
+                models=[
+                    "enhanced_classifier",
+                    "autoencoder_detector",
+                    "advanced_graph_analyzer",
+                    "knowledge_graph",
+                ],
+            )
 
         self.loaded_at = datetime.utcnow().isoformat()
         self.last_updated_on_disk = self.metrics.get("last_updated")

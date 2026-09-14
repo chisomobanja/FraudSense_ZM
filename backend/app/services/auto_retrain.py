@@ -7,12 +7,17 @@ import os
 import sys
 import subprocess
 import structlog
+from pathlib import Path
+
+from app.config import settings
 
 logger = structlog.get_logger()
 
 # Retrain every N confirmed annotations.  Keep low early on so the model
 # improves quickly as the first real samples come in.
 RETRAIN_EVERY_N = int(os.environ.get("RETRAIN_EVERY_N", "10"))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+TRAINING_SCRIPT_PATH = REPO_ROOT / "backend" / "scripts" / "train_models.py"
 
 
 async def maybe_trigger_retrain(annotated_count: int) -> bool:
@@ -36,7 +41,7 @@ def _run_retrain_subprocess():
     Spawn train_models.py in a background subprocess (non-blocking).
     Mirrors what the /models/retrain endpoint does, but fully automated.
     """
-    lock_file = "/app/ml_models/training.lock"
+    lock_file = os.path.join(settings.ML_MODELS_PATH, "training.lock")
     if os.path.exists(lock_file):
         # Try to see if we can acquire it; if not, it's truly locked
         import fcntl
@@ -50,12 +55,11 @@ def _run_retrain_subprocess():
             return
 
     try:
-        script = "/app/scripts/train_models.py"
         subprocess.Popen(
-            [sys.executable, script, "--force"],
+            [sys.executable, str(TRAINING_SCRIPT_PATH), "--force"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        logger.info("auto_retrain_subprocess_started", script=script)
+        logger.info("auto_retrain_subprocess_started", script=str(TRAINING_SCRIPT_PATH))
     except Exception as e:
         logger.error("auto_retrain_subprocess_failed", error=str(e))

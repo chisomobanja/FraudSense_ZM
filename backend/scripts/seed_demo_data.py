@@ -8,7 +8,7 @@ import os
 import sys
 import uuid
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -53,12 +53,6 @@ def fake_amount(fraud: bool = False) -> float:
 
 async def seed():
     async with AsyncSessionLocal() as db:
-        # Check if already seeded
-        existing = await db.scalar(select(func.count(Entity.id)))
-        if existing and existing > 0:
-            print(f"==> Demo data already seeded ({existing} entities found). Skipping.")
-            return
-
         # Get admin user for ownership
         admin = await db.scalar(select(User).order_by(User.created_at.asc()))
         if not admin:
@@ -72,59 +66,75 @@ async def seed():
         entities_data = []
         entity_objects = {}
 
-        for i in range(50):
-            is_fraud = random.random() < 0.25
-            etype = random.choice(list(EntityType))
-            ext_id = fake_phone() if etype in (EntityType.PHONE, EntityType.ACCOUNT) else f"ext_{uuid.uuid4().hex[:8]}"
-            name = f"{random.choice(ZAMBIAN_FIRST_NAMES)} {random.choice(ZAMBIAN_NAMES)}"
+        existing_entities = await db.scalar(select(func.count(Entity.id))) or 0
+        if existing_entities == 0:
+            for i in range(50):
+                is_fraud = random.random() < 0.25
+                etype = random.choice(list(EntityType))
+                ext_id = fake_phone() if etype in (EntityType.PHONE, EntityType.ACCOUNT) else f"ext_{uuid.uuid4().hex[:8]}"
+                name = f"{random.choice(ZAMBIAN_FIRST_NAMES)} {random.choice(ZAMBIAN_NAMES)}"
 
-            entity = Entity(
-                entity_type=etype,
-                external_id=ext_id,
-                display_name=name if etype in (EntityType.PERSON, EntityType.ORGANIZATION) else ext_id,
-                risk_score=round(random.uniform(0.05, 0.95 if is_fraud else 0.4), 2),
-                is_flagged=is_fraud,
-                transaction_count=random.randint(1, 200),
-                total_volume=round(random.uniform(100, 500000), 2),
-                first_seen=datetime.now(timezone.utc) - timedelta(days=random.randint(1, 365)),
-                last_seen=datetime.now(timezone.utc) - timedelta(hours=random.randint(0, 720)),
-            )
-            db.add(entity)
-            entities_data.append((entity, is_fraud, ext_id))
-            entity_objects[entity.id] = entity
+                entity = Entity(
+                    entity_type=etype,
+                    external_id=ext_id,
+                    display_name=name if etype in (EntityType.PERSON, EntityType.ORGANIZATION) else ext_id,
+                    risk_score=round(random.uniform(0.05, 0.95 if is_fraud else 0.4), 2),
+                    is_flagged=is_fraud,
+                    transaction_count=random.randint(1, 200),
+                    total_volume=round(random.uniform(100, 500000), 2),
+                    first_seen=datetime.utcnow() - timedelta(days=random.randint(1, 365)),
+                    last_seen=datetime.utcnow() - timedelta(hours=random.randint(0, 720)),
+                )
+                db.add(entity)
+                entities_data.append((entity, is_fraud, ext_id))
+                entity_objects[entity.id] = entity
 
-        await db.flush()
-        print(f"  Created {len(entities_data)} entities")
+            await db.flush()
+            print(f"  Created {len(entities_data)} entities")
+        else:
+            result = await db.execute(select(Entity).limit(50))
+            existing_entity_rows = result.scalars().all()
+            entity_objects = {entity.id: entity for entity in existing_entity_rows}
+            print(f"  Entities already present ({existing_entities}); skipping entity seed")
 
         # ── Generate relationships ────────────────────────────────────────────
+        existing_relationships = await db.scalar(select(func.count(EntityRelationship.id))) or 0
         rel_count = 0
         rel_types = ["transferred_to", "owns", "uses", "connected_to", "reported_in", "linked_to"]
 
         # Create clusters of connected entities
-        for _ in range(30):
-            src = random.choice(list(entity_objects.keys()))
-            tgt = random.choice(list(entity_objects.keys()))
-            if src == tgt:
-                continue
+        if existing_relationships == 0 and len(entity_objects) >= 2:
+            for _ in range(30):
+                src = random.choice(list(entity_objects.keys()))
+                tgt = random.choice(list(entity_objects.keys()))
+                if src == tgt:
+                    continue
 
-            rel = EntityRelationship(
-                source_entity_id=src,
-                target_entity_id=tgt,
-                relationship_type=random.choice(rel_types),
-                strength=round(random.uniform(0.1, 1.0), 2),
-                evidence={"source": "transaction_graph", "confidence": random.uniform(0.5, 1.0)},
-            )
-            db.add(rel)
-            rel_count += 1
+                rel = EntityRelationship(
+                    source_entity_id=src,
+                    target_entity_id=tgt,
+                    relationship_type=random.choice(rel_types),
+                    strength=round(random.uniform(0.1, 1.0), 2),
+                    evidence={"source": "transaction_graph", "confidence": random.uniform(0.5, 1.0)},
+                )
+                db.add(rel)
+                rel_count += 1
 
-        await db.flush()
-        print(f"  Created {rel_count} relationships")
+            await db.flush()
+            print(f"  Created {rel_count} relationships")
+        else:
+            print(f"  Relationships already present ({existing_relationships}); skipping relationship seed")
 
         # ── Generate screenshot samples ───────────────────────────────────────
         screenshots = []
-        for i in range(25):
+        existing_screenshots = await db.scalar(select(func.count(ScreenshotSample.id))) or 0
+        existing_pending = await db.scalar(
+            select(func.count(ScreenshotSample.id)).where(ScreenshotSample.status == ScreenshotStatus.PENDING)
+        ) or 0
+        screenshots_to_create = max(0, 25 - existing_screenshots, 6 - existing_pending)
+        for i in range(screenshots_to_create):
             is_fraud = random.random() < 0.3
-            status = random.choice([ScreenshotStatus.ANNOTATED, ScreenshotStatus.ANNOTATED, ScreenshotStatus.PENDING, ScreenshotStatus.REJECTED])
+            status = ScreenshotStatus.PENDING if existing_pending + i < 6 else random.choice([ScreenshotStatus.ANNOTATED, ScreenshotStatus.ANNOTATED, ScreenshotStatus.PENDING, ScreenshotStatus.REJECTED])
             reviewed = admin_id if status != ScreenshotStatus.PENDING else None
 
             ss = ScreenshotSample(
@@ -147,8 +157,8 @@ async def seed():
                 is_proxy=is_fraud and random.random() < 0.2,
                 is_fraud=is_fraud if status == ScreenshotStatus.ANNOTATED else None,
                 notes=f"{'Fraud: ' if is_fraud else 'Legit: '} sample tx from {random.choice(CITIES)}",
-                created_at=datetime.now(timezone.utc) - timedelta(days=random.randint(0, 30)),
-                reviewed_at=datetime.now(timezone.utc) if reviewed else None,
+                created_at=datetime.utcnow() - timedelta(days=random.randint(0, 30)),
+                reviewed_at=datetime.utcnow() if reviewed else None,
             )
             db.add(ss)
             screenshots.append(ss)
@@ -157,7 +167,9 @@ async def seed():
         print(f"  Created {len(screenshots)} screenshot samples")
 
         # ── Generate scam reports ─────────────────────────────────────────────
-        for i in range(20):
+        existing_reports = await db.scalar(select(func.count(ScamReport.id))) or 0
+        reports_to_create = max(0, 20 - existing_reports)
+        for i in range(reports_to_create):
             phone = fake_phone()
             sr = ScamReport(
                 phone_number=phone,
@@ -167,15 +179,17 @@ async def seed():
                 reporter_name=random.choice(ZAMBIAN_FIRST_NAMES),
                 status=random.choice([ReportStatus.VERIFIED, ReportStatus.PENDING, ReportStatus.VERIFIED]),
                 category=random.choice(["impersonation", "loan_fraud", "phishing", "investment_fraud"]),
-                created_at=datetime.now(timezone.utc) - timedelta(days=random.randint(0, 60)),
+                created_at=datetime.utcnow() - timedelta(days=random.randint(0, 60)),
             )
             db.add(sr)
 
-        print(f"  Created 20 scam reports")
+        print(f"  Created {reports_to_create} scam reports")
 
         # ── Generate lead investigations ──────────────────────────────────────
         risk_levels = [RiskLevel.SAFE, RiskLevel.SUSPICIOUS, RiskLevel.LIKELY_FRAUD, RiskLevel.CONFIRMED_SCAM]
-        for i in range(10):
+        existing_leads = await db.scalar(select(func.count(LeadInvestigation.id))) or 0
+        leads_to_create = max(0, 10 - existing_leads)
+        for i in range(leads_to_create):
             input_type = random.choice([InputType.DOMAIN, InputType.PHONE, InputType.EMAIL, InputType.COMPANY])
             risk = random.choice(risk_levels)
             score = random.uniform(0.1, 0.95)
@@ -204,8 +218,8 @@ async def seed():
                 clean_count=random.randint(0, 3),
                 completed=True,
                 created_by=admin_id,
-                created_at=datetime.now(timezone.utc) - timedelta(days=random.randint(0, 30)),
-                completed_at=datetime.now(timezone.utc) - timedelta(hours=random.randint(0, 72)),
+                created_at=datetime.utcnow() - timedelta(days=random.randint(0, 30)),
+                completed_at=datetime.utcnow() - timedelta(hours=random.randint(0, 72)),
             )
             db.add(inv)
             await db.flush()
@@ -222,13 +236,13 @@ async def seed():
                     source="Demo Seed",
                     source_url=f"https://{val}" if input_type == InputType.DOMAIN else None,
                     details={"demo": True, ftype: "simulated"},
-                    occurred_at=datetime.now(timezone.utc) - timedelta(days=random.randint(0, 365)),
+                    occurred_at=datetime.utcnow() - timedelta(days=random.randint(0, 365)),
                 )
                 db.add(finding)
 
             await db.flush()
 
-        print(f"  Created 10 lead investigations with findings")
+        print(f"  Created {leads_to_create} lead investigations with findings")
 
         await db.commit()
         print("==> Demo data seeding complete!")

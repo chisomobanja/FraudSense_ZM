@@ -6,6 +6,7 @@ import json
 import random
 import structlog
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, BackgroundTasks, status
 from fastapi.responses import StreamingResponse
@@ -20,11 +21,14 @@ from app.schemas.training import (
     TrainingOverview,
 )
 from app.core.auth import get_current_user
+from app.config import settings
 
 router = APIRouter(prefix="/training", tags=["Training"])
 logger = structlog.get_logger()
 
-TRAINING_DIR = "/app/uploads/training"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+TRAINING_SCRIPT_PATH = REPO_ROOT / "backend" / "scripts" / "train_models.py"
+TRAINING_DIR = os.path.join(settings.UPLOADS_DIR, "training")
 ALLOWED_EXTENSIONS = {".csv", ".tsv"}
 MAX_FILE_SIZE_MB = 50
 
@@ -375,7 +379,7 @@ async def _run_training_from_batch(batch_id: str):
     logger.info("training_from_batch_started", batch_id=batch_id)
     try:
         result = subprocess.run(
-            [sys.executable, "/app/scripts/train_models.py", "--force"],
+            [sys.executable, str(TRAINING_SCRIPT_PATH), "--force"],
             capture_output=True, text=True, timeout=600,
         )
         if result.returncode != 0:

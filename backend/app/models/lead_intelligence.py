@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from enum import Enum as PyEnum
-from sqlalchemy import String, DateTime, Enum, JSON, Float, Boolean, Text, ForeignKey, Integer, func
+from sqlalchemy import String, DateTime, JSON, Float, Boolean, Text, ForeignKey, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -32,12 +32,12 @@ class LeadInvestigation(Base):
     __tablename__ = "lead_investigations"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    input_type: Mapped[InputType] = mapped_column(Enum(InputType, values_callable=lambda x: [e.value for e in x]), nullable=False, index=True)
+    input_type: Mapped[InputType] = mapped_column(String(20), nullable=False, index=True)
     input_value: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
     normalized_value: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     overall_score: Mapped[float] = mapped_column(Float, default=0.0)
-    risk_level: Mapped[RiskLevel] = mapped_column(Enum(RiskLevel, values_callable=lambda x: [e.value for e in x]), default=RiskLevel.SAFE)
+    risk_level: Mapped[RiskLevel] = mapped_column(String(20), default=RiskLevel.SAFE)
     verdict: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -62,7 +62,7 @@ class LeadFinding(Base):
     investigation_id: Mapped[str] = mapped_column(String(36), ForeignKey("lead_investigations.id", ondelete="CASCADE"), nullable=False, index=True)
 
     check_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    status: Mapped[FindingStatus] = mapped_column(Enum(FindingStatus, values_callable=lambda x: [e.value for e in x]), nullable=False)
+    status: Mapped[FindingStatus] = mapped_column(String(20), nullable=False)
 
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)

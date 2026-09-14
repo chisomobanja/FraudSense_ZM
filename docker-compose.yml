@@ -66,10 +66,14 @@ services:
       DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-fraudsense}:${POSTGRES_PASSWORD:-fraudsense_secret}@db:5432/${POSTGRES_DB:-fraudsense}
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
       ML_MODELS_PATH: /app/ml_models
+      UPLOADS_DIR: /app/uploads
       OMP_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
       NUMEXPR_NUM_THREADS: "2"
+      # The ML bundle includes large graph artifacts. Keep one API worker so
+      # local/demo containers do not duplicate model memory during startup.
+      UVICORN_WORKERS: 1
       SECRET_KEY: ${SECRET_KEY:-dev_secret_key_change_before_production}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:80}

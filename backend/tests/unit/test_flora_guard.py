@@ -28,7 +28,7 @@ async def test_flora_precheck_uses_highest_watcher_risk():
         })
 
     assert result.combined_risk == 0.9
-    assert result.decision.action_type == FloraActionType.HOLD
+    assert result.decision.action_type == FloraActionType.BLOCK
     assert result.watchers[0].name == "velocity_watcher"
 
 

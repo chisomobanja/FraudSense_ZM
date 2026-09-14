@@ -33,4 +33,8 @@ else
 fi
 
 echo "==> Starting FraudSense API..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers "${UVICORN_WORKERS:-1}" --loop asyncio --proxy-headers --forwarded-allow-ips="${TRUSTED_PROXY_IPS:-*}"
+if [ "${UVICORN_WORKERS:-1}" = "1" ]; then
+  exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --loop asyncio --proxy-headers --forwarded-allow-ips="${TRUSTED_PROXY_IPS:-*}"
+fi
+
+exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers "${UVICORN_WORKERS}" --loop asyncio --proxy-headers --forwarded-allow-ips="${TRUSTED_PROXY_IPS:-*}"

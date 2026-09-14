@@ -16,6 +16,7 @@ from app.schemas.community import (
     PhoneLookupResult, ApiKeyCreate, ApiKeyRead, ApiKeyCreateResponse, ApiKeyUpdate,
 )
 from app.core.auth import require_admin, require_analyst
+from app.config import settings
 
 router = APIRouter(prefix="/community", tags=["Community DB"])
 
@@ -26,7 +27,7 @@ TIER_LIMITS = {
     ApiKeyTier.ENTERPRISE: 10_000_000,
 }
 
-UPLOAD_DIR = "/app/uploads"
+UPLOAD_DIR = settings.UPLOADS_DIR
 ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
 

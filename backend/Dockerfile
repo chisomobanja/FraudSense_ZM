@@ -2,6 +2,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+ENV ML_MODELS_PATH=/app/ml_models
+ENV UPLOADS_DIR=/app/uploads
+
 RUN apt-get update && apt-get install -y \
     gcc \
     g++ \

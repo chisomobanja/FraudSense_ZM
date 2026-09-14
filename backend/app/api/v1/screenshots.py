@@ -20,6 +20,7 @@ from app.database import get_db
 from app.models.screenshot_sample import ScreenshotSample, ScreenshotStatus
 from app.models.user import User
 from app.core.auth import get_current_user
+from app.config import settings
 from app.services.ocr_extractor import extract_from_image
 from app.services.auto_retrain import maybe_trigger_retrain
 import structlog
@@ -27,7 +28,7 @@ import structlog
 router = APIRouter(prefix="/screenshots", tags=["Screenshots"])
 logger = structlog.get_logger()
 
-SCREENSHOTS_DIR = "/app/uploads/screenshots"
+SCREENSHOTS_DIR = os.path.join(settings.UPLOADS_DIR, "screenshots")
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"}
 MAX_FILE_SIZE_MB = 20
 
