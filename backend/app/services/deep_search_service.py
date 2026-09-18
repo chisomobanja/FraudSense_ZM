@@ -115,13 +115,31 @@ async def run_job(investigation_id: str) -> None:
             logger.warning("deep_search_broadcast_failed", error=str(e))
 
 
+def _phone_to_e164(subject_phone: str) -> str:
+    """SpiderFoot's target-type sniffer requires a leading "+" to recognize a
+    PHONE_NUMBER (regex ^\\+[0-9]+$) -- bare digits match BGP_AS_OWNER instead.
+    subject_phone is already digits-only (see lead_intelligence_service._normalize).
+    Same last-9-digits convention as _detect_carrier() elsewhere in this codebase.
+    """
+    local9 = subject_phone[-9:] if len(subject_phone) >= 9 else subject_phone
+    return f"+260{local9}"
+
+
+def _name_to_spiderfoot_target(subject_name: str) -> str:
+    """SpiderFoot's target-type sniffer requires a HUMAN_NAME target to be the
+    whole string wrapped in literal double-quote characters (regex ^".+\\s+.+"$)
+    -- stripped internally after type detection, in startscan() itself."""
+    return f'"{subject_name}"'
+
+
 async def _run_spiderfoot(subject_name: str, subject_phone: str) -> tuple[list[LeadFinding], str | None]:
     findings: list[LeadFinding] = []
     scan_id: str | None = None
 
     phone_scan_id = None
     try:
-        phone_scan_id = await spiderfoot_client.start_scan(subject_phone, "PHONENUMBER", f"deep-search-phone-{subject_phone}")
+        phone_target = _phone_to_e164(subject_phone)
+        phone_scan_id = await spiderfoot_client.start_scan(phone_target, f"deep-search-phone-{subject_phone}")
     except SpiderFootError as e:
         findings.append(LeadFinding(
             check_type="osint_aggregation", status=FindingStatus.INFO,
@@ -131,7 +149,8 @@ async def _run_spiderfoot(subject_name: str, subject_phone: str) -> tuple[list[L
 
     name_scan_id = None
     try:
-        name_scan_id = await spiderfoot_client.start_scan(subject_name, "HUMAN_NAME", f"deep-search-name-{subject_name}")
+        name_target = _name_to_spiderfoot_target(subject_name)
+        name_scan_id = await spiderfoot_client.start_scan(name_target, f"deep-search-name-{subject_name}")
     except SpiderFootError as e:
         findings.append(LeadFinding(
             check_type="osint_aggregation", status=FindingStatus.INFO,

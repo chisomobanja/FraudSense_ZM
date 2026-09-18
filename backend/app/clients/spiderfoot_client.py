@@ -5,11 +5,42 @@ undocumented, unversioned, unauthenticated routes -- there is no official
 public REST API for the open-source product (that's the paid SpiderFoot HX
 product). This client targets the routes the web UI itself uses:
 
-  POST /startscan            -> starts a scan, redirects to a URL containing ?id=<scan_id>
-  GET  /scanstatus?id=<id>   -> JSON: [scan_name, target, created, started, ended, status]
-  GET  /scaneventresults?id=<id> -> JSON array of [timestamp, data, source_data,
-                                     module, type, ..., risk] result rows
-  POST /scandelete?id=<id>   -> deletes a scan and its results
+  POST /startscan                -> JSON ["SUCCESS", scan_id] or ["ERROR", message]
+                                     (requires Accept: application/json, else it
+                                     issues an HTTP redirect instead)
+  GET  /scanstatus?id=<id>       -> JSON [scan_name, target, created, started,
+                                     ended, status, riskmatrix]
+  GET  /scaneventresults?id=<id> -> JSON array of rows; per sfwebui.py's own
+                                     remapping: [timestamp, data, source_data,
+                                     module, confidence, visibility, risk, hash,
+                                     false_positive, parent_false_positive, event_type]
+                                     -- event_type is index 10, NOT index 4.
+  POST /scandelete?id=<id>       -> deletes a scan and its results
+
+Verified live against our pinned commit (0f815a203afebf05c98b605dba5cf0475a0ee5fd,
+labeled "SpiderFoot v4.0.0") on 2026-09-18 by reading sfwebui.py/sf.py/
+spiderfoot/plugin.py directly and confirming with manual requests against the
+running container. Three things the SpiderFoot source gets away with that
+aren't obvious from the outside:
+
+  1. `modulelist` and `typelist` are REQUIRED POST fields in startscan()'s
+     signature (no defaults) -- CherryPy's dispatcher 404s if they're missing
+     entirely, even though passing them as empty strings is fine.
+  2. `usecase` is matched case-sensitively against each module's own `useCases`
+     metadata (e.g. sfp_dnsresolve.py: `'useCases': ["Footprint", "Investigate",
+     "Passive"]`), copied verbatim into the running config with no case
+     normalization (spiderfoot/plugin.py's asdict(): `'group':
+     self.meta.get('useCases', [])`). startscan()'s own docstring says
+     lowercase ("passive, investigate, footprint, all") -- that docstring is
+     simply wrong. Must be "Footprint" (capitalized) to match anything.
+  3. SpiderFootHelpers.targetTypeFromString() requires a specific literal shape
+     per type, not just "the digits" or "the name": PHONE_NUMBER needs a
+     leading "+" (regex ^\\+[0-9]+$) -- bare digits match BGP_AS_OWNER
+     instead. HUMAN_NAME needs the whole string wrapped in literal double
+     quotes (regex ^".+\\s+.+"$) -- the quotes get stripped internally after
+     type detection. Callers of start_scan() must format targets accordingly;
+     this client does not do it for them since it doesn't know which caller's
+     convention (E.164 vs local format, etc.) applies.
 
 Because this surface is undocumented and can change between SpiderFoot
 releases, every method here degrades to raising SpiderFootError rather than
@@ -41,8 +72,15 @@ def _get_client() -> httpx.AsyncClient:
     return _client
 
 
-async def start_scan(target: str, target_type: str, scan_name: str) -> str:
-    """Start a passive-only SpiderFoot scan. Returns the SpiderFoot scan id."""
+async def start_scan(target: str, scan_name: str) -> str:
+    """Start a passive-only (usecase=Footprint) SpiderFoot scan.
+
+    `target` must already be formatted for SpiderFoot's target-type sniffer --
+    e.g. "+260971234567" for a phone number, '"Grace Mwale"' (with literal
+    quote characters) for a person's name. See module docstring for why.
+
+    Returns the SpiderFoot scan id.
+    """
     client = _get_client()
     try:
         resp = await client.post(
@@ -50,21 +88,28 @@ async def start_scan(target: str, target_type: str, scan_name: str) -> str:
             data={
                 "scanname": scan_name,
                 "scantarget": target,
-                "typelist": f"type_{target_type}",
-                "usecase": settings.SPIDERFOOT_USE_CASE,
+                "modulelist": "",
+                "typelist": "",
+                "usecase": "Footprint",
             },
+            headers={"Accept": "application/json"},
             follow_redirects=False,
         )
     except httpx.HTTPError as e:
         raise SpiderFootError(f"could not reach SpiderFoot sidecar: {e}") from e
 
-    location = resp.headers.get("location", "")
-    if "id=" not in location:
-        raise SpiderFootError(f"unexpected /startscan response (status={resp.status_code}, location={location!r})")
-    scan_id = location.split("id=")[-1].split("&")[0]
-    if not scan_id:
-        raise SpiderFootError("SpiderFoot did not return a scan id")
-    return scan_id
+    try:
+        payload = resp.json()
+    except ValueError as e:
+        raise SpiderFootError(f"unexpected /startscan response (status={resp.status_code}, non-JSON body): {e}") from e
+
+    if not isinstance(payload, list) or len(payload) != 2:
+        raise SpiderFootError(f"unexpected /startscan response shape: {payload!r}")
+
+    status, value = payload
+    if status != "SUCCESS":
+        raise SpiderFootError(f"SpiderFoot rejected the scan request: {value}")
+    return str(value)
 
 
 async def get_status(scan_id: str) -> str:
@@ -119,7 +164,10 @@ async def get_results(scan_id: str) -> list[dict]:
                 "value": row[1],
                 "source_value": row[2],
                 "module": row[3],
-                "event_type": row[4],
+                # index 10, not 4 -- see module docstring. sfwebui.py's
+                # scaneventresults() reorders the raw DB columns and puts
+                # event type last, after confidence/visibility/risk/hash/fp.
+                "event_type": row[10],
             })
         except (IndexError, TypeError):
             continue
