@@ -1,16 +1,43 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import os
+import re
+import uuid
+
+import aiofiles
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func
 from typing import List, Dict, Any
 from datetime import datetime
 
+from app.config import settings
+from app.core.rate_limit import limiter
 from app.database import get_db
+from app.models.audit import AuditLog
 from app.models.user import User
-from app.models.lead_intelligence import LeadInvestigation, LeadFinding, InputType, FindingStatus
+from app.models.lead_intelligence import LeadInvestigation, LeadFinding, InputType, FindingStatus, JobStatus
 from app.core.auth import get_current_user, require_analyst
+from app.services import deep_search_service
 from app.services.lead_intelligence_service import lead_intelligence_service
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
+
+DEEP_SEARCH_UPLOAD_DIR = os.path.join(settings.UPLOADS_DIR, "deep_search")
+ALLOWED_PHOTO_MIME = {"image/jpeg", "image/png", "image/webp"}
+MAX_PHOTO_BYTES = 10 * 1024 * 1024  # 10 MB
+
+DEEP_SEARCH_KNOWN_LIMITATIONS = [
+    "SpiderFoot results are automated OSINT correlations, not verified facts -- treat every result as a lead "
+    "to manually confirm, not a conclusion. False positives and stale/outdated data are expected.",
+    "Photo matching only checks against photos previously uploaded to FraudSense itself -- it does NOT search "
+    "the wider internet (no FOSS or free tool can do that at web scale). \"No match\" only means \"not reused "
+    "on this platform before,\" not \"unused elsewhere online.\"",
+    "No facial recognition or identity matching is performed on the photo -- only whether the same image file "
+    "was seen in a prior submission.",
+    "Name-to-phone linkage is inferred from public OSINT correlation, not confirmed against any telco or KYC "
+    "registry -- it does not prove the named person owns or controls this phone number.",
+    "This is a decision-support lookup, not a guarantee -- keep a human reviewer in the loop before taking "
+    "action based on these results.",
+]
 
 
 @router.post("/investigate", response_model=Dict[str, Any])
@@ -25,6 +52,103 @@ async def investigate_lead(
         raise HTTPException(status_code=400, detail=f"Invalid input_type. Must be one of: {', '.join(valid_types)}")
 
     investigation = await lead_intelligence_service.investigate(input_type, input_value, db, current_user.id)
+    return await _build_response(investigation, db)
+
+
+@router.post("/borrower-verification", response_model=Dict[str, Any])
+async def verify_borrower_for_lender(
+    payload: Dict[str, Any],
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not any(str(payload.get(k) or "").strip() for k in ("full_name", "phone", "email", "national_id")):
+        raise HTTPException(
+            status_code=400,
+            detail="Provide at least one borrower identity field: full_name, phone, email, or national_id.",
+        )
+    return await lead_intelligence_service.verify_borrower(payload, db, current_user.id)
+
+
+@router.post("/deep-search", status_code=202, response_model=Dict[str, Any])
+@limiter.limit(settings.DEEP_SEARCH_RATE_LIMIT)
+async def submit_deep_search(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    full_name: str = Form(..., min_length=2, max_length=200),
+    phone: str = Form(..., min_length=6, max_length=30),
+    photo: UploadFile | None = File(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Submit a name + phone (+ optional photo) deep search.
+
+    Runs as a background job (SpiderFoot OSINT aggregation + self-hosted
+    photo-reuse check) since it can take up to a few minutes -- returns
+    immediately with an investigation id to poll via GET /deep-search/{id}.
+    """
+    phone_digits = re.sub(r"\D", "", phone)
+    if len(phone_digits) < 6:
+        raise HTTPException(status_code=400, detail="Provide a valid phone number.")
+
+    photo_path = None
+    if photo is not None:
+        if photo.content_type not in ALLOWED_PHOTO_MIME:
+            raise HTTPException(status_code=400, detail="Only JPEG, PNG, or WebP images are allowed.")
+        content = await photo.read()
+        if len(content) > MAX_PHOTO_BYTES:
+            raise HTTPException(status_code=400, detail="Photo too large (max 10 MB).")
+        os.makedirs(DEEP_SEARCH_UPLOAD_DIR, exist_ok=True)
+        ext = photo.filename.rsplit(".", 1)[-1].lower() if photo.filename and "." in photo.filename else "jpg"
+        filename = f"{uuid.uuid4()}.{ext}"
+        photo_path = os.path.join(DEEP_SEARCH_UPLOAD_DIR, filename)
+        async with aiofiles.open(photo_path, "wb") as f:
+            await f.write(content)
+
+    investigation = LeadInvestigation(
+        input_type=InputType.DEEP_SEARCH,
+        input_value=full_name.strip(),
+        normalized_value=full_name.strip().lower(),
+        subject_name=full_name.strip(),
+        subject_phone=phone_digits,
+        photo_path=photo_path,
+        status=JobStatus.PENDING,
+        created_by=current_user.id,
+    )
+    db.add(investigation)
+    await db.flush()
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        tenant_id=current_user.tenant_id,
+        action="leads.deep_search.submit",
+        resource_type="lead_investigation",
+        resource_id=investigation.id,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        request_data={"full_name": full_name, "phone": phone, "photo_uploaded": photo is not None},
+        response_status=202,
+    ))
+    await db.commit()
+
+    background_tasks.add_task(deep_search_service.run_job, investigation.id)
+
+    return {
+        "investigation_id": investigation.id,
+        "status": investigation.status,
+        "poll_url": f"/leads/deep-search/{investigation.id}",
+    }
+
+
+@router.get("/deep-search/{investigation_id}", response_model=Dict[str, Any])
+async def get_deep_search_status(
+    investigation_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(select(LeadInvestigation).where(LeadInvestigation.id == investigation_id))
+    investigation = result.scalar_one_or_none()
+    if not investigation:
+        raise HTTPException(status_code=404, detail="Investigation not found")
     return await _build_response(investigation, db)
 
 
@@ -80,10 +204,11 @@ async def _build_response(investigation: LeadInvestigation, db: AsyncSession) ->
 async def _serialize_investigation(inv: LeadInvestigation, findings: List[LeadFinding]) -> Dict[str, Any]:
     timeline = _build_timeline(findings)
     grouped = _group_findings(findings)
+    input_type = inv.input_type.value if hasattr(inv.input_type, 'value') else inv.input_type
 
     return {
         "id": inv.id,
-        "input_type": inv.input_type.value if hasattr(inv.input_type, 'value') else inv.input_type,
+        "input_type": input_type,
         "input_value": inv.input_value,
         "normalized_value": inv.normalized_value,
         "overall_score": inv.overall_score,
@@ -99,6 +224,10 @@ async def _serialize_investigation(inv: LeadInvestigation, findings: List[LeadFi
         "created_by": inv.created_by,
         "created_at": inv.created_at.isoformat() if inv.created_at else None,
         "completed_at": inv.completed_at.isoformat() if inv.completed_at else None,
+        "status": inv.status.value if hasattr(inv.status, 'value') else inv.status,
+        "error_message": inv.error_message,
+        "subject_name": inv.subject_name,
+        "known_limitations": DEEP_SEARCH_KNOWN_LIMITATIONS if input_type == InputType.DEEP_SEARCH.value else [],
         "findings": [_serialize_finding(f) for f in findings],
         "timeline": timeline,
         "grouped_findings": grouped,

@@ -24,9 +24,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+
+from app.core.rate_limit import limiter
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api.v1 import (
@@ -80,6 +81,7 @@ class StartupCoordinator:
                 reason="alembic_managed_or_non_sqlite",
                 environment=settings.ENVIRONMENT,
             )
+        await self._reconcile_stuck_deep_search_jobs()
         os.makedirs(os.environ["ML_MODELS_PATH"], exist_ok=True)
         model_manager.load_all()
         model_manager.validate_critical_readiness()
@@ -106,6 +108,38 @@ class StartupCoordinator:
                     logger.info("feature_stats_generated", path=FEATURE_STATS_PATH)
             except Exception as e:
                 logger.warning("feature_stats_generation_failed", error=str(e))
+
+    async def _reconcile_stuck_deep_search_jobs(self) -> None:
+        """Fail out any deep-search jobs left PENDING/RUNNING by a prior process.
+
+        BackgroundTasks runs in-process with no persistence across restarts,
+        so a backend restart mid-job would otherwise leave the row (and the
+        frontend's poll loop) stuck forever.
+        """
+        try:
+            from datetime import timedelta
+            from app.database import AsyncSessionLocal
+            from app.models.lead_intelligence import LeadInvestigation, JobStatus
+
+            cutoff = datetime.utcnow() - timedelta(seconds=settings.SPIDERFOOT_MAX_WAIT_SECONDS)
+            async with AsyncSessionLocal() as db:
+                result = await db.execute(
+                    select(LeadInvestigation).where(
+                        LeadInvestigation.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+                        LeadInvestigation.created_at < cutoff,
+                    )
+                )
+                stuck = result.scalars().all()
+                for row in stuck:
+                    row.status = JobStatus.FAILED
+                    row.error_message = "interrupted_by_restart"
+                    row.completed = True
+                    row.completed_at = datetime.utcnow()
+                if stuck:
+                    await db.commit()
+                    logger.info("deep_search_jobs_reconciled", count=len(stuck))
+        except Exception as e:
+            logger.warning("deep_search_reconciliation_failed", error=str(e))
 
 
 def register_routes(app: FastAPI, *, api_prefix: str = API_PREFIX) -> None:
@@ -136,8 +170,6 @@ def _versioned_routers() -> Iterable:
 
 def create_app() -> FastAPI:
     startup = StartupCoordinator()
-
-    limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

@@ -145,6 +145,23 @@ class Settings(BaseSettings):
     SHODAN_API_KEY: str = ""
     SCAMADVISER_API_KEY: str = ""
 
+    # Firebase phone-OTP verification (borrower phone-ownership proof). Disabled
+    # by default -- scoped/stubbed pending a Firebase project being provisioned.
+    # FIREBASE_SERVICE_ACCOUNT_JSON may be either a path to a service-account
+    # JSON file, or the raw JSON content itself (useful for container secrets).
+    FIREBASE_PHONE_VERIFICATION_ENABLED: bool = False
+    FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
+
+    # Deep-search (name + phone + photo) job. SpiderFoot is an internal-only
+    # sidecar container -- see docker-compose.prod.yml. Photo matching is
+    # fully self-hosted (perceptual hashing), no external API/key involved.
+    SPIDERFOOT_BASE_URL: str = "http://spiderfoot:5001"
+    SPIDERFOOT_USE_CASE: str = "footprint"
+    SPIDERFOOT_MAX_WAIT_SECONDS: int = 180
+    SPIDERFOOT_POLL_INTERVAL_SECONDS: int = 5
+    DEEP_SEARCH_RATE_LIMIT: str = "5/hour"
+    PHOTO_SIMILARITY_MAX_DISTANCE: int = 8
+
     # Lead intelligence thresholds
     LEAD_DOMAIN_AGE_CRITICAL_DAYS: int = 30
     LEAD_DOMAIN_AGE_WARNING_DAYS: int = 180

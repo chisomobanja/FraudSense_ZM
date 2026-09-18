@@ -3,10 +3,10 @@ import socket
 import structlog
 import re
 from datetime import datetime, timezone, timedelta
-from typing import List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 from urllib.parse import urlparse
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.lead_intelligence import (
@@ -14,6 +14,7 @@ from app.models.lead_intelligence import (
 )
 from app.models.community import ScamReport, ReportStatus
 from app.config import settings
+from app.services.phone_verification_service import phone_verification_service
 
 logger = structlog.get_logger()
 
@@ -62,6 +63,129 @@ class LeadIntelligenceService:
         investigation.completed_at = datetime.utcnow()
         await db.flush()
         return investigation
+
+    async def verify_borrower(
+        self,
+        payload: Dict[str, Any],
+        db: AsyncSession,
+        user_id: str | None = None,
+    ) -> Dict[str, Any]:
+        """Pre-disbursement borrower verification for lenders.
+
+        This is intentionally decision-oriented: it combines identity, phone,
+        email, employer/company, domain, community-intel, and OSINT checks into
+        an approve/review/decline recommendation before a lender releases funds.
+        """
+        borrower_name = str(payload.get("full_name") or "").strip()
+        phone = str(payload.get("phone") or "").strip()
+        email = str(payload.get("email") or "").strip()
+        national_id = str(payload.get("national_id") or "").strip()
+        employer = str(payload.get("employer") or payload.get("company") or "").strip()
+        website = str(payload.get("website") or payload.get("domain") or "").strip()
+        requested_amount = self._safe_float(payload.get("requested_amount"))
+        monthly_income = self._safe_float(payload.get("monthly_income"))
+
+        phone_digits = re.sub(r"\D", "", phone) if phone else ""
+        id_digits = re.sub(r"\D", "", national_id) if national_id else ""
+        email_norm = email.strip().lower() if email else ""
+
+        checks: List[LeadFinding] = []
+        if borrower_name:
+            normalized, _ = self._normalize(borrower_name, "person")
+            checks.extend(self._check_person_verification(normalized))
+        if phone:
+            normalized, _ = self._normalize(phone, "phone")
+            checks.extend(await self._run_checks(InputType.PHONE, normalized, phone, db))
+        if email:
+            normalized, _ = self._normalize(email, "email")
+            checks.extend(await self._run_checks(InputType.EMAIL, normalized, email, db))
+        if employer:
+            normalized, _ = self._normalize(employer, "company")
+            checks.extend(await self._run_checks(InputType.COMPANY, normalized, employer, db))
+        if website:
+            normalized, _ = self._normalize(website, "domain")
+            checks.extend(await self._run_checks(InputType.DOMAIN, normalized, website, db))
+
+        checks.extend(self._check_national_id_presence(national_id))
+        checks.extend(self._check_affordability(requested_amount, monthly_income))
+        checks.extend(await self._check_application_velocity(phone_digits, id_digits, email_norm, db))
+
+        phone_id_token = str(payload.get("phone_id_token") or "").strip()
+        phone_verified = False
+        if phone_id_token and phone:
+            otp_finding, phone_verified = await self._check_phone_otp(phone_id_token, phone)
+            checks.append(otp_finding)
+
+        primary_value = borrower_name or phone or email or employer or "borrower"
+        investigation = LeadInvestigation(
+            input_type=InputType.PERSON if borrower_name else InputType.PHONE if phone else InputType.EMAIL,
+            input_value=primary_value,
+            normalized_value=primary_value.lower(),
+            subject_phone=phone_digits or None,
+            subject_national_id=id_digits or None,
+            subject_email=email_norm or None,
+            created_by=user_id,
+        )
+        db.add(investigation)
+        await db.flush()
+        for finding in checks:
+            finding.investigation_id = investigation.id
+            db.add(finding)
+        await db.flush()
+        self._update_investigation(investigation, checks)
+        investigation.completed = True
+        investigation.completed_at = datetime.utcnow()
+        await db.flush()
+
+        risk_score = investigation.overall_score
+        identity_confidence = self._identity_confidence(
+            checks, bool(borrower_name), bool(phone), bool(national_id), phone_verified,
+        )
+        decision = self._borrower_decision(risk_score, identity_confidence, checks, bool(phone), bool(national_id))
+        reasons = self._decision_reasons(checks, identity_confidence, requested_amount, monthly_income)
+
+        return {
+            "verification_id": investigation.id,
+            "decision": decision,
+            "risk_score": risk_score,
+            "identity_confidence": identity_confidence,
+            "borrower": {
+                "full_name": borrower_name or None,
+                "phone": phone or None,
+                "email": email or None,
+                "national_id_present": bool(national_id),
+                "employer": employer or None,
+                "website": website or None,
+                "requested_amount": requested_amount,
+                "monthly_income": monthly_income,
+                "phone_verified": phone_verified,
+            },
+            "summary": investigation.summary,
+            "reasons": reasons,
+            "recommended_controls": self._recommended_controls(decision, checks),
+            "osint_sources_used": sorted({f.source for f in checks if f.source}),
+            "findings": [self._finding_to_dict(f) for f in checks],
+            "known_limitations": self._known_limitations(),
+            "created_at": investigation.created_at.isoformat() if investigation.created_at else None,
+        }
+
+    def _known_limitations(self) -> List[str]:
+        limitations = []
+        if not phone_verification_service.is_enabled():
+            limitations.append(
+                "Phone ownership is not verified: nothing confirms the applicant actually controls the "
+                "submitted phone number (OTP verification is not enabled on this deployment)."
+            )
+        limitations.extend([
+            "No mobile-money wallet name-match: the claimed name is not confirmed against the MTN MoMo / "
+            "Airtel Money account registered to this phone number (requires a telco/aggregator KYC API).",
+            "No SIM-swap or recent-porting signal for this phone number.",
+            "No PACRA or NRC registry lookup: identity and company checks below are format/presence "
+            "checks and internal scam-report matches only, not confirmed against an official registry.",
+            "This is a decision-support recommendation, not a guarantee -- keep a human reviewer in the "
+            "loop, especially for first-time or high-value borrowers.",
+        ])
+        return limitations
 
     def _normalize(self, value: str, input_type: str) -> Tuple[str, InputType]:
         if input_type == "domain":
@@ -557,17 +681,20 @@ class LeadIntelligenceService:
         return findings
 
     def _detect_carrier(self, digits: str) -> str | None:
-        if len(digits) >= 3:
-            prefix = digits[-9:-6] if len(digits) >= 9 else digits[:3]
-            mtn = {"97", "95", "96", "99"}
-            airtel = {"98", "94", "93", "92"}
-            zamtel = {"96", "90", "91"}
-            if prefix[:2] in mtn:
-                return "MTN Zambia"
-            elif prefix[:2] in airtel:
-                return "Airtel Zambia"
-            elif prefix[:2] in zamtel:
-                return "Zamtel"
+        if len(digits) < 9:
+            return None
+        # Take the 2-digit network code right after any country code (260) /
+        # trunk prefix (0), e.g. "260971234567" or "0971234567" -> "97".
+        code = digits[-9:-7]
+        mtn = {"76", "96"}
+        airtel = {"77", "97"}
+        zamtel = {"75", "95"}
+        if code in mtn:
+            return "MTN Zambia"
+        if code in airtel:
+            return "Airtel Zambia"
+        if code in zamtel:
+            return "Zamtel"
         return None
 
     async def _check_phone_scam_db(self, digits: str, db: AsyncSession) -> List[LeadFinding]:
@@ -646,20 +773,120 @@ class LeadIntelligenceService:
         return findings
 
     def _check_person_verification(self, person_name: str) -> List[LeadFinding]:
+        raw_parts = person_name.split()
+        # Only count parts that look like an actual name token (letters, hyphens,
+        # apostrophes) -- rejects digits/symbols someone pastes in to game the
+        # "two-part name" heuristic below.
+        name_parts = [p for p in raw_parts if len(p) > 1 and re.fullmatch(r"[A-Za-z'\-]+", p)]
+
+        if len(name_parts) < 2:
+            return [LeadFinding(
+                check_type="person_verification", status=FindingStatus.WARNING,
+                title="Borrower name is incomplete",
+                description="A single or very short name is weak for lender onboarding. Request full legal name before disbursement.",
+                score_impact=-0.12, source="Identity Heuristics",
+                details={"person_name": person_name, "name_parts": len(name_parts)},
+            )]
+
+        lowered = [p.lower() for p in name_parts]
+        if len(set(lowered)) < len(lowered):
+            return [LeadFinding(
+                check_type="person_verification", status=FindingStatus.WARNING,
+                title="Name repeats the same word",
+                description=(
+                    f"'{person_name}' uses the same word for more than one name part, which is a common "
+                    "placeholder/test-data pattern rather than a real legal name."
+                ),
+                score_impact=-0.15, source="Identity Heuristics",
+                details={"person_name": person_name, "name_parts": len(name_parts)},
+            )]
+
         return [LeadFinding(
-            check_type="person_verification", status=FindingStatus.INFO,
-            title="Person verification (LinkedIn stub)",
-            description=f"Full person verification for '{person_name}' requires LinkedIn API access and "
-                        f"fraudster database integration. Currently available as manual investigation step.",
-            score_impact=0.0, source="Person Verification",
-            details={"person_name": person_name},
+            check_type="person_verification", status=FindingStatus.CLEAN,
+            title="Full name structure looks plausible",
+            description=(
+                f"'{person_name}' includes at least two distinct name parts. This is a basic FORMAT check only -- "
+                "it does not confirm the name is real, spelled correctly, or belongs to this borrower. Strong "
+                "verification still requires document, phone-ownership, and registry corroboration."
+            ),
+            score_impact=0.04, source="Identity Heuristics",
+            details={"person_name": person_name, "name_parts": len(name_parts)},
         )]
 
+    async def _check_application_velocity(
+        self, phone_digits: str, id_digits: str, email: str, db: AsyncSession,
+    ) -> List[LeadFinding]:
+        """Cross-application loan-stacking / bot-application detection.
+
+        Uses only data this platform already owns (past LeadInvestigation rows),
+        so it works from day one with no external dependency -- unlike the
+        scam-report checks, which need accumulated community reports.
+        """
+        findings: List[LeadFinding] = []
+        conditions = []
+        if phone_digits:
+            conditions.append(LeadInvestigation.subject_phone == phone_digits)
+        if id_digits:
+            conditions.append(LeadInvestigation.subject_national_id == id_digits)
+        if email:
+            conditions.append(LeadInvestigation.subject_email == email)
+        if not conditions:
+            return findings
+
+        try:
+            q = select(LeadInvestigation).where(or_(*conditions)).order_by(
+                LeadInvestigation.created_at.desc()
+            ).limit(50)
+            result = await db.execute(q)
+            prior = result.scalars().all()
+        except Exception as e:
+            logger.warning("velocity_check_failed", error=str(e))
+            return findings
+
+        if not prior:
+            return findings
+
+        window_start = datetime.utcnow() - timedelta(hours=24)
+        recent = [p for p in prior if p.created_at and p.created_at >= window_start]
+        prior_high_risk = [p for p in prior if p.verdict in ("LIKELY_FRAUD", "CONFIRMED_SCAM")]
+
+        if len(recent) >= 2:
+            findings.append(LeadFinding(
+                check_type="application_velocity", status=FindingStatus.CRITICAL,
+                title=f"Same phone/ID/email used in {len(recent) + 1} applications in the last 24 hours",
+                description="This phone number, national ID, or email was submitted for borrower verification "
+                            f"{len(recent)} other time(s) in the last 24 hours. This matches loan-stacking or "
+                            "bot-application behavior and should not be auto-approved.",
+                score_impact=-0.45, source="Application Velocity",
+                details={"recent_count": len(recent), "window_hours": 24},
+            ))
+        elif len(recent) == 1:
+            findings.append(LeadFinding(
+                check_type="application_velocity", status=FindingStatus.WARNING,
+                title="Same phone/ID/email seen in another recent application",
+                description="This borrower's phone number, national ID, or email matches another verification "
+                            "request in the last 24 hours. Confirm this is not a duplicate or stacked application.",
+                score_impact=-0.15, source="Application Velocity",
+                details={"recent_count": len(recent), "window_hours": 24},
+            ))
+
+        if prior_high_risk:
+            findings.append(LeadFinding(
+                check_type="application_velocity", status=FindingStatus.CRITICAL,
+                title=f"Same identity previously scored high risk ({len(prior_high_risk)}x)",
+                description="A prior verification using this phone number, national ID, or email was scored "
+                            "LIKELY_FRAUD or CONFIRMED_SCAM.",
+                score_impact=-0.5, source="Application Velocity",
+                details={"prior_flagged_count": len(prior_high_risk)},
+            ))
+
+        return findings
+
     def _update_investigation(self, investigation: LeadInvestigation, findings: List[LeadFinding]):
-        total_impact = 0.5
+        evidence_balance = 0.0
         critical = warning = info = clean = 0
         for f in findings:
-            total_impact += f.score_impact
+            evidence_balance += f.score_impact
             if f.status == FindingStatus.CRITICAL:
                 critical += 1
             elif f.status == FindingStatus.WARNING:
@@ -669,21 +896,26 @@ class LeadIntelligenceService:
             elif f.status == FindingStatus.CLEAN:
                 clean += 1
 
-        score = max(0.0, min(1.0, total_impact))
-        investigation.overall_score = round(score * 100, 1)
+        risk = max(0.0, min(1.0, 0.5 - evidence_balance))
+        if critical:
+            risk = max(risk, min(1.0, 0.72 + (critical * 0.08)))
+        elif warning:
+            risk = max(risk, min(0.84, 0.48 + (warning * 0.08)))
+
+        investigation.overall_score = round(risk * 100, 1)
         investigation.finding_count = len(findings)
         investigation.critical_count = critical
         investigation.warning_count = warning
         investigation.info_count = info
         investigation.clean_count = clean
 
-        if score >= 0.85:
+        if risk >= 0.85:
             investigation.risk_level = RiskLevel.CONFIRMED_SCAM
             investigation.verdict = "CONFIRMED_SCAM"
-        elif score >= 0.65:
+        elif risk >= 0.65:
             investigation.risk_level = RiskLevel.LIKELY_FRAUD
             investigation.verdict = "LIKELY_FRAUD"
-        elif score >= 0.40:
+        elif risk >= 0.40:
             investigation.risk_level = RiskLevel.SUSPICIOUS
             investigation.verdict = "SUSPICIOUS"
         else:
@@ -698,6 +930,218 @@ class LeadIntelligenceService:
         if warning_reasons:
             parts.append(f"WARNINGS: {'; '.join(warning_reasons[:3])}")
         investigation.summary = " | ".join(parts) if parts else "No significant red flags detected."
+
+    # Standard Zambian NRC pattern: 6 digits / 2 digits (district+year) / 1 check digit,
+    # e.g. "123456/78/9". Accepts "/", "-", or space as the separator, or no separator.
+    NRC_PATTERN = re.compile(r"^(\d{6})[\/\-\s]?(\d{2})[\/\-\s]?(\d)$")
+
+    def _check_national_id_presence(self, national_id: str) -> List[LeadFinding]:
+        if not national_id:
+            return [LeadFinding(
+                check_type="identity_document", status=FindingStatus.WARNING,
+                title="National ID not provided",
+                description="Lenders should not disburse without a valid NRC/national ID or equivalent KYC document.",
+                score_impact=-0.18, source="KYC Completeness",
+                details={"national_id_present": False},
+            )]
+        cleaned = national_id.strip()
+        digits = re.sub(r"\D", "", cleaned)
+
+        if self.NRC_PATTERN.match(cleaned):
+            return [LeadFinding(
+                check_type="identity_document", status=FindingStatus.CLEAN,
+                title="National ID matches standard NRC format",
+                description="The provided ID matches the standard Zambian NRC pattern (######/##/#). This "
+                            "confirms FORMAT only -- it does not confirm the ID exists or belongs to this "
+                            "borrower. No NRC registry API is integrated yet.",
+                score_impact=0.10, source="KYC Completeness",
+                details={"national_id_present": True, "format_valid": True, "digit_count": len(digits)},
+            )]
+        if len(digits) < 6:
+            return [LeadFinding(
+                check_type="identity_document", status=FindingStatus.WARNING,
+                title="National ID format looks weak",
+                description="The provided ID is too short to be a strong identity signal. Verify manually before disbursement.",
+                score_impact=-0.16, source="KYC Completeness",
+                details={"national_id_present": True, "format_valid": False, "digit_count": len(digits)},
+            )]
+        return [LeadFinding(
+            check_type="identity_document", status=FindingStatus.WARNING,
+            title="National ID does not match standard NRC format",
+            description="Expected the Zambian NRC pattern ######/##/# (e.g. 123456/78/9). What was entered "
+                        "doesn't match that structure -- verify the physical document before disbursement.",
+            score_impact=-0.08, source="KYC Completeness",
+            details={"national_id_present": True, "format_valid": False, "digit_count": len(digits)},
+        )]
+
+    def _check_affordability(self, requested_amount: float | None, monthly_income: float | None) -> List[LeadFinding]:
+        if requested_amount is None or monthly_income is None or monthly_income <= 0:
+            return [LeadFinding(
+                check_type="loan_affordability", status=FindingStatus.INFO,
+                title="Affordability not fully assessed",
+                description="Provide requested amount and monthly income to add a basic lender risk signal.",
+                score_impact=0.0, source="Loan Policy",
+                details={"requested_amount": requested_amount, "monthly_income": monthly_income},
+            )]
+        ratio = requested_amount / monthly_income
+        if ratio > 3:
+            return [LeadFinding(
+                check_type="loan_affordability", status=FindingStatus.WARNING,
+                title=f"Requested amount is {ratio:.1f}x monthly income",
+                description="The request is high relative to stated income. Require manual affordability checks before approval.",
+                score_impact=-0.14, source="Loan Policy",
+                details={"requested_amount": requested_amount, "monthly_income": monthly_income, "ratio": ratio},
+            )]
+        return [LeadFinding(
+            check_type="loan_affordability", status=FindingStatus.CLEAN,
+            title=f"Requested amount is {ratio:.1f}x monthly income",
+            description="The requested amount is within the basic demo affordability threshold.",
+            score_impact=0.08, source="Loan Policy",
+            details={"requested_amount": requested_amount, "monthly_income": monthly_income, "ratio": ratio},
+        )]
+
+    async def _check_phone_otp(self, id_token: str, claimed_phone: str) -> Tuple[LeadFinding, bool]:
+        """Verify phone ownership via Firebase OTP, if configured.
+
+        Returns (finding, phone_verified). Never raises -- a misconfigured or
+        disabled deployment degrades to an informational finding, not a hard
+        failure of the whole borrower-verification call.
+        """
+        result = await phone_verification_service.verify_phone_ownership(id_token, claimed_phone)
+
+        if not result.ok:
+            return LeadFinding(
+                check_type="phone_ownership", status=FindingStatus.INFO,
+                title="Phone OTP verification not available",
+                description=result.reason,
+                score_impact=0.0, source="Firebase Phone Auth",
+                details={"enabled": phone_verification_service.is_enabled()},
+            ), False
+
+        if not result.verified:
+            return LeadFinding(
+                check_type="phone_ownership", status=FindingStatus.WARNING,
+                title="Phone OTP token could not be verified",
+                description=result.reason,
+                score_impact=-0.10, source="Firebase Phone Auth",
+                details={},
+            ), False
+
+        if not result.matches_claimed_phone:
+            return LeadFinding(
+                check_type="phone_ownership", status=FindingStatus.CRITICAL,
+                title="Verified phone does not match submitted phone number",
+                description="The OTP was verified for a different phone number than the one submitted on this "
+                            "application. This is a strong spoofing/fraud signal -- do not proceed without "
+                            "manual review.",
+                score_impact=-0.5, source="Firebase Phone Auth",
+                details={"token_phone_digits": result.token_phone_digits},
+            ), False
+
+        return LeadFinding(
+            check_type="phone_ownership", status=FindingStatus.CLEAN,
+            title="Phone ownership verified via OTP",
+            description="The applicant proved control of this phone number via a one-time SMS code. This "
+                        "confirms phone ownership only -- it does not confirm mobile-money wallet name-match.",
+            score_impact=0.30, source="Firebase Phone Auth",
+            details={"firebase_uid": result.firebase_uid},
+        ), True
+
+    def _safe_float(self, value: Any) -> float | None:
+        try:
+            if value in (None, ""):
+                return None
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    def _identity_confidence(
+        self,
+        findings: List[LeadFinding],
+        has_name: bool,
+        has_phone: bool,
+        has_id: bool,
+        phone_verified: bool = False,
+    ) -> int:
+        # Presence of a field only proves the form was filled in, not that the
+        # data is real -- so presence contributes a modest baseline. Reaching
+        # approval-grade confidence requires actual CLEAN checks (scam-db,
+        # NRC format, velocity, etc.) or real verification (phone OTP), not
+        # just non-empty fields.
+        confidence = 15
+        confidence += 6 if has_name else 0
+        confidence += 8 if has_phone else 0
+        confidence += 8 if has_id else 0
+        confidence += 20 if phone_verified else 0
+        confidence += sum(9 for f in findings if f.status == FindingStatus.CLEAN)
+        confidence -= sum(14 for f in findings if f.status == FindingStatus.WARNING)
+        confidence -= sum(30 for f in findings if f.status == FindingStatus.CRITICAL)
+        return max(0, min(100, confidence))
+
+    def _borrower_decision(
+        self,
+        risk_score: float,
+        identity_confidence: int,
+        findings: List[LeadFinding],
+        has_phone: bool,
+        has_id: bool,
+    ) -> str:
+        has_critical = any(f.status == FindingStatus.CRITICAL for f in findings)
+        if has_critical or risk_score >= 75 or identity_confidence < 35:
+            return "decline"
+        # Never straight-through approve a borrower we ran zero identity checks
+        # against (e.g. only a name was submitted) -- there's nothing to verify.
+        if not (has_phone or has_id):
+            return "manual_review"
+        if risk_score >= 45 or identity_confidence < 65:
+            return "manual_review"
+        return "approve"
+
+    def _decision_reasons(
+        self,
+        findings: List[LeadFinding],
+        identity_confidence: int,
+        requested_amount: float | None,
+        monthly_income: float | None,
+    ) -> List[str]:
+        reasons = [f.title for f in findings if f.status in (FindingStatus.CRITICAL, FindingStatus.WARNING)]
+        if identity_confidence < 65:
+            reasons.append(f"Identity confidence is {identity_confidence}%, below straight-through approval threshold")
+        if requested_amount is None or monthly_income is None:
+            reasons.append("Affordability inputs are incomplete")
+        return reasons[:8] or ["No major fraud indicators found in available OSINT/community checks"]
+
+    def _recommended_controls(self, decision: str, findings: List[LeadFinding]) -> List[str]:
+        if decision == "decline":
+            return [
+                "Do not disburse automatically",
+                "Require in-person KYC or verified document check",
+                "Escalate to fraud review if phone/domain appears in scam intelligence",
+            ]
+        if decision == "manual_review":
+            return [
+                "Hold disbursement pending analyst review",
+                "Request national ID, proof of income, and phone ownership evidence",
+                "Call back using a verified number before approving",
+            ]
+        return [
+            "Proceed if standard credit policy passes",
+            "Keep monitoring repayment/contact changes",
+            "Re-run verification before repeat or higher-value loans",
+        ]
+
+    def _finding_to_dict(self, f: LeadFinding) -> Dict[str, Any]:
+        return {
+            "check_type": f.check_type,
+            "status": f.status.value if hasattr(f.status, "value") else f.status,
+            "title": f.title,
+            "description": f.description,
+            "score_impact": f.score_impact,
+            "source": f.source,
+            "source_url": f.source_url,
+            "details": f.details or {},
+            "occurred_at": f.occurred_at.isoformat() if f.occurred_at else None,
+        }
 
 
 lead_intelligence_service = LeadIntelligenceService()

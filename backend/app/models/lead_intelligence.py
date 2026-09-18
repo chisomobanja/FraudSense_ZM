@@ -12,6 +12,7 @@ class InputType(str, PyEnum):
     PHONE = "phone"
     EMAIL = "email"
     PERSON = "person"
+    DEEP_SEARCH = "deep_search"
 
 
 class RiskLevel(str, PyEnum):
@@ -28,6 +29,19 @@ class FindingStatus(str, PyEnum):
     CRITICAL = "critical"
 
 
+class JobStatus(str, PyEnum):
+    """Async job lifecycle for background-run investigations (deep search).
+
+    Synchronous flows (investigate(), verify_borrower()) never set this
+    explicitly and rely on the column default of COMPLETED.
+    """
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
+
+
 class LeadInvestigation(Base):
     __tablename__ = "lead_investigations"
 
@@ -35,6 +49,22 @@ class LeadInvestigation(Base):
     input_type: Mapped[InputType] = mapped_column(String(20), nullable=False, index=True)
     input_value: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
     normalized_value: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    # Normalized identifiers used for cross-application velocity / loan-stacking
+    # detection in verify_borrower(). Only populated for borrower-verification
+    # investigations; unset for plain lead-intel lookups.
+    subject_phone: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    subject_national_id: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    subject_email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+
+    # Deep-search (name + phone + photo) job fields. Unused by the synchronous
+    # investigate()/verify_borrower() flows, which stay at the default status.
+    status: Mapped[str] = mapped_column(String(20), default=JobStatus.COMPLETED, server_default=JobStatus.COMPLETED, nullable=False, index=True)
+    subject_name: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    spiderfoot_scan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    photo_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
     overall_score: Mapped[float] = mapped_column(Float, default=0.0)
     risk_level: Mapped[RiskLevel] = mapped_column(String(20), default=RiskLevel.SAFE)

@@ -46,6 +46,31 @@ services:
       retries: 10
       start_period: 30s
 
+  spiderfoot:
+    build:
+      # Pinned to a specific commit (not a floating branch) for a reproducible
+      # deploy build. SpiderFoot's last formal tag (v4.0) is from 2022 and its
+      # master branch has seen little activity since Nov 2023 -- this is the
+      # most recent commit as of writing. Re-verify staleness periodically.
+      context: https://github.com/smicallef/spiderfoot.git#0f815a203afebf05c98b605dba5cf0475a0ee5fd
+    container_name: fraudsense_spiderfoot
+    # No `ports:` -- reachable only as http://spiderfoot:5001 from other
+    # containers on this compose network. SpiderFoot's scan endpoints
+    # (startscan/scanstatus/scaneventresults) have no authentication, so
+    # public exposure would let anyone launch arbitrary OSINT scans through
+    # our infrastructure. Never reference this service from
+    # infra/nginx/nginx.conf or the Caddyfile.
+    mem_limit: 512m
+    volumes:
+      - spiderfoot_data:/var/lib/spiderfoot
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
   backend:
     build:
       context: ./backend
@@ -56,12 +81,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      spiderfoot:
+        condition: service_started
     env_file: .env.production
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       DATABASE_SYNC_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       NEO4J_URI: bolt://neo4j:7687
+      SPIDERFOOT_BASE_URL: http://spiderfoot:5001
       ML_MODELS_PATH: /app/ml_models
       OMP_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "2"
@@ -89,6 +117,10 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL}
         VITE_WS_URL: ${VITE_WS_URL}
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
     container_name: fraudsense_frontend
     depends_on:
       backend:
@@ -137,3 +169,4 @@ volumes:
   db_backups:
   caddy_data:
   caddy_config:
+  spiderfoot_data:

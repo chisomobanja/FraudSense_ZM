@@ -10,7 +10,7 @@ from app.models.screenshot_sample import ScreenshotSample, ScreenshotStatus
 from app.models.technique import FraudTactic, FraudTechnique, FraudTechniqueDetection, TechniqueStatus
 from app.models.subscription import SubscriptionPlan, SubscriptionTier, SubscriptionStatus, TenantSubscription
 from app.models.training import TrainingBatch, TrainingBatchStatus, TrainingSample
-from app.models.lead_intelligence import LeadInvestigation, LeadFinding, InputType, RiskLevel, FindingStatus
+from app.models.lead_intelligence import LeadInvestigation, LeadFinding, InputType, RiskLevel, FindingStatus, JobStatus
 from app.models.flora import (
     FloraDeployment,
     FloraDeploymentStatus,
@@ -50,7 +50,7 @@ __all__ = [
     "FraudTactic", "FraudTechnique", "FraudTechniqueDetection", "TechniqueStatus",
     "SubscriptionPlan", "SubscriptionTier", "SubscriptionStatus", "TenantSubscription",
     "TrainingBatch", "TrainingBatchStatus", "TrainingSample",
-    "LeadInvestigation", "LeadFinding", "InputType", "RiskLevel", "FindingStatus",
+    "LeadInvestigation", "LeadFinding", "InputType", "RiskLevel", "FindingStatus", "JobStatus",
     "FloraDeployment", "FloraDeploymentStatus", "FloraDeploymentType",
     "FloraEnrollmentToken", "FloraEnrollmentStatus",
     "FloraAgent", "FloraAgentStatus", "FloraAgentHeartbeat",

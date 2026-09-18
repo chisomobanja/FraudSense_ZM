@@ -50,6 +50,24 @@ services:
       retries: 10
       start_period: 30s
 
+  spiderfoot:
+    build:
+      # Pinned to a specific commit (not a floating branch). See
+      # docker-compose.prod.yml for the staleness note on this project.
+      context: https://github.com/smicallef/spiderfoot.git#0f815a203afebf05c98b605dba5cf0475a0ee5fd
+    container_name: fraudsense_spiderfoot
+    # No `ports:` -- internal only, same reasoning as docker-compose.prod.yml.
+    mem_limit: 512m
+    volumes:
+      - spiderfoot_data:/var/lib/spiderfoot
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
   backend:
     build:
       context: ./backend
@@ -60,11 +78,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      spiderfoot:
+        condition: service_started
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fraudsense}:${POSTGRES_PASSWORD:-fraudsense_secret}@db:5432/${POSTGRES_DB:-fraudsense}
       DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-fraudsense}:${POSTGRES_PASSWORD:-fraudsense_secret}@db:5432/${POSTGRES_DB:-fraudsense}
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
+      SPIDERFOOT_BASE_URL: http://spiderfoot:5001
       ML_MODELS_PATH: /app/ml_models
       UPLOADS_DIR: /app/uploads
       OMP_NUM_THREADS: "2"
@@ -127,3 +148,4 @@ volumes:
   ml_models:
   uploads:
   db_backups:
+  spiderfoot_data:

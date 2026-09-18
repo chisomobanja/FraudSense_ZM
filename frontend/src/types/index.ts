@@ -601,9 +601,10 @@ export interface TrainingOverview {
   recent_batches: TrainingBatch[];
 }
 
-export type InputType = "domain" | "company" | "phone" | "email" | "person";
+export type InputType = "domain" | "company" | "phone" | "email" | "person" | "deep_search";
 export type FindingStatus = "clean" | "info" | "warning" | "critical";
 export type LeadRiskLevel = "safe" | "suspicious" | "likely_fraud" | "confirmed_scam";
+export type DeepSearchJobStatus = "pending" | "running" | "completed" | "partial" | "failed";
 
 export interface LeadFinding {
   id: string;
@@ -646,7 +647,17 @@ export interface LeadInvestigation {
   created_by: string | null;
   created_at: string;
   completed_at: string | null;
+  status?: DeepSearchJobStatus;
+  error_message?: string | null;
+  subject_name?: string | null;
+  known_limitations?: string[];
   findings: LeadFinding[];
   timeline: TimelineEvent[];
   grouped_findings: Record<string, LeadFinding[]>;
+}
+
+export interface DeepSearchSubmitResponse {
+  investigation_id: string;
+  status: DeepSearchJobStatus;
+  poll_url: string;
 }
