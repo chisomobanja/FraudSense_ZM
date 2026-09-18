@@ -37,6 +37,11 @@ class ScamReport(Base):
         Enum(ReportCategory, values_callable=lambda x: [e.value for e in x]), nullable=False
     )
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    # Verbatim scam message text (SMS/WhatsApp/call script), separate from the
+    # reporter's narrative in `description`. This is the actual training
+    # signal for a future scam-message classifier -- a paraphrase isn't.
+    # Optional since not every report has a message (e.g. a phone call scam).
+    message_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     reporter_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     evidence_urls: Mapped[list | None] = mapped_column(JSON, nullable=True)
     evidence_description: Mapped[str | None] = mapped_column(Text, nullable=True)

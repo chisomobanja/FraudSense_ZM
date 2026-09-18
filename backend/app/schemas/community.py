@@ -8,6 +8,7 @@ class ScamReportCreate(BaseModel):
     phone_number: str
     category: ReportCategory
     description: str
+    message_text: Optional[str] = None
     reporter_email: Optional[str] = None
     evidence_description: Optional[str] = None
 
@@ -17,6 +18,7 @@ class ScamReportRead(BaseModel):
     phone_number: str
     category: ReportCategory
     description: str
+    message_text: Optional[str] = None
     evidence_urls: Optional[List[str]] = None
     evidence_description: Optional[str] = None
     status: ReportStatus

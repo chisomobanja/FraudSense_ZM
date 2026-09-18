@@ -1,15 +1,20 @@
-"""Fully self-hosted photo-reuse detection for deep-search jobs.
+"""Fully self-hosted photo-reuse detection, shared by borrower verification
+and deep search.
 
 Checks an uploaded photo against the perceptual hashes of every photo
-previously submitted to FraudSense's own deep-search feature -- catches the
-same photo reused across different fake identities/applications on this
-platform (the same loan-stacking pattern the phone/NRC/email velocity check
-already catches in lead_intelligence_service.py).
+previously submitted to FraudSense through EITHER flow -- catches the same
+photo reused across different fake identities/applications on this platform
+(the same loan-stacking pattern the phone/NRC/email velocity check already
+catches in lead_intelligence_service.py), regardless of whether the prior
+submission was a loan application or an analyst's deep-search investigation.
 
 This does NOT search the wider internet (no FOSS or free tool can do that --
-see the deep-search plan for why) and does NOT do facial recognition or
+see docs/production-deploy.md for why) and does NOT do facial recognition or
 identity matching -- only whether the same image file (or a lightly edited
-copy of it) was seen in a prior submission.
+copy of it) was seen in a prior submission. Perceptual hashing can also
+false-positive on low-detail images and false-negative on heavily
+cropped/edited copies -- treat a match as a strong lead to verify visually,
+not an automatic conclusion.
 """
 import asyncio
 from typing import List, Tuple
@@ -49,7 +54,7 @@ async def check_photo_reuse(
         return [LeadFinding(
             check_type="photo_reuse", status=FindingStatus.INFO,
             title="No photo submitted",
-            description="Submit a photo to check it against previously uploaded FraudSense deep-search photos.",
+            description="Submit a photo to check it against previously uploaded FraudSense photos.",
             score_impact=0.0, source="Photo Similarity (self-hosted)",
         )], None
 
@@ -83,8 +88,8 @@ async def check_photo_reuse(
         return [LeadFinding(
             check_type="photo_reuse", status=FindingStatus.CLEAN,
             title="Photo not seen in prior FraudSense submissions",
-            description="No match against previously uploaded deep-search photos on this platform. This does "
-                        "not mean the photo is unused elsewhere on the internet -- only that it's new to "
+            description="No match against previously uploaded photos on this platform (borrower verification or "
+                        "deep search). This does not mean the photo is unused elsewhere on the internet -- only that it's new to "
                         "FraudSense's own history.",
             score_impact=0.05, source="Photo Similarity (self-hosted)",
             details={"photo_hash": photo_hash},
@@ -97,11 +102,13 @@ async def check_photo_reuse(
         check_type="photo_reuse", status=status,
         title=f"Photo matches {len(matches)} prior submission(s) on this platform",
         description=(
-            f"This photo (or a near-identical copy) was already submitted to FraudSense's deep-search feature "
-            f"{len(matches)} time(s) before"
+            f"This photo (or a near-identical copy) was already submitted to FraudSense "
+            f"{len(matches)} time(s) before (borrower verification or deep search)"
             + (f", under the name(s): {', '.join(other_names)}" if other_names else "")
             + ". The same photo reused across different applications/identities is a strong loan-stacking / "
-              "fake-identity signal -- verify manually before proceeding."
+              "fake-identity signal. Perceptual-hash matching can occasionally false-positive on low-detail "
+              "images (e.g. plain backgrounds) or false-negative on heavily cropped/edited copies -- visually "
+              "compare the photos yourself before declining solely on this finding."
         ),
         score_impact=-0.5 if status == FindingStatus.CRITICAL else -0.25,
         source="Photo Similarity (self-hosted)",

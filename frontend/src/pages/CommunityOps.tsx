@@ -199,6 +199,18 @@ export function CommunityOps() {
                             </div>
                           </div>
 
+                          {selectedReport.message_text && (
+                            <div className="border border-border">
+                              <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Verbatim Scam Message</p>
+                                <p className="text-[10px] text-text-muted">Only verified reports export to the training dataset</p>
+                              </div>
+                              <div className="p-5">
+                                <p className="text-sm text-text-primary font-mono leading-relaxed whitespace-pre-wrap">{selectedReport.message_text}</p>
+                              </div>
+                            </div>
+                          )}
+
                           <div className="border border-border">
                             <div className="px-5 py-4 border-b border-border">
                               <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Reviewer Notes</p>

@@ -13,6 +13,7 @@ interface ScamReport {
   phone_number: string;
   category: string;
   description: string;
+  message_text: string | null;
   evidence_urls: string[] | null;
   evidence_description: string | null;
   status: "pending" | "verified" | "rejected";
@@ -45,6 +46,7 @@ export function CommunityReport() {
     phone_number: searchParams.get("phone") || "",
     category: "mobile_money_fraud",
     description: "",
+    message_text: "",
     reporter_email: "",
     evidence_description: "",
   });
@@ -76,7 +78,7 @@ export function CommunityReport() {
         setUploading(false);
       }
       setSubmitSuccess(true);
-      setForm({ phone_number: "", category: "mobile_money_fraud", description: "", reporter_email: "", evidence_description: "" });
+      setForm({ phone_number: "", category: "mobile_money_fraud", description: "", message_text: "", reporter_email: "", evidence_description: "" });
       setUploadFile(null);
       api.get("/community/reports?limit=10").then((res) => setRecentReports(res.data)).catch(() => {});
     } catch {
@@ -169,6 +171,19 @@ export function CommunityReport() {
                   rows={4}
                   placeholder="Describe the scam in detail. Include dates, amounts, and how you were contacted."
                   className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors resize-none"
+                />
+              </div>
+
+              <div className="mb-4">
+                <label className="block text-xs text-text-muted uppercase tracking-wider mb-2">
+                  Paste the exact scam message (optional, if you still have it)
+                </label>
+                <textarea
+                  value={form.message_text}
+                  onChange={(e) => setForm({ ...form, message_text: e.target.value })}
+                  rows={3}
+                  placeholder="Copy-paste the exact SMS or WhatsApp text word-for-word -- not a summary. This is what actually helps us detect the same scam automatically next time."
+                  className="w-full bg-elevated border border-border px-3 py-2.5 text-text-primary text-sm font-mono outline-none focus:border-fraud transition-colors resize-none"
                 />
               </div>
 

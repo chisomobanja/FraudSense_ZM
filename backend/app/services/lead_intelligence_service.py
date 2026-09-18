@@ -15,6 +15,7 @@ from app.models.lead_intelligence import (
 from app.models.community import ScamReport, ReportStatus
 from app.config import settings
 from app.services.phone_verification_service import phone_verification_service
+from app.services import photo_similarity_service
 
 logger = structlog.get_logger()
 
@@ -69,6 +70,7 @@ class LeadIntelligenceService:
         payload: Dict[str, Any],
         db: AsyncSession,
         user_id: str | None = None,
+        photo_path: str | None = None,
     ) -> Dict[str, Any]:
         """Pre-disbursement borrower verification for lenders.
 
@@ -124,10 +126,26 @@ class LeadIntelligenceService:
             subject_phone=phone_digits or None,
             subject_national_id=id_digits or None,
             subject_email=email_norm or None,
+            subject_name=borrower_name or None,
+            photo_path=photo_path,
             created_by=user_id,
         )
         db.add(investigation)
         await db.flush()
+
+        photo_reused = False
+        if photo_path:
+            photo_findings, photo_hash = await photo_similarity_service.check_photo_reuse(
+                photo_path, investigation.id, db,
+            )
+            checks.extend(photo_findings)
+            if photo_hash:
+                investigation.photo_hash = photo_hash
+            photo_reused = any(
+                f.check_type == "photo_reuse" and f.status in (FindingStatus.WARNING, FindingStatus.CRITICAL)
+                for f in photo_findings
+            )
+
         for finding in checks:
             finding.investigation_id = investigation.id
             db.add(finding)
@@ -159,22 +177,31 @@ class LeadIntelligenceService:
                 "requested_amount": requested_amount,
                 "monthly_income": monthly_income,
                 "phone_verified": phone_verified,
+                "photo_submitted": bool(photo_path),
+                "photo_reused": photo_reused,
             },
             "summary": investigation.summary,
             "reasons": reasons,
             "recommended_controls": self._recommended_controls(decision, checks),
             "osint_sources_used": sorted({f.source for f in checks if f.source}),
             "findings": [self._finding_to_dict(f) for f in checks],
-            "known_limitations": self._known_limitations(),
+            "known_limitations": self._known_limitations(bool(photo_path)),
             "created_at": investigation.created_at.isoformat() if investigation.created_at else None,
         }
 
-    def _known_limitations(self) -> List[str]:
+    def _known_limitations(self, photo_submitted: bool = False) -> List[str]:
         limitations = []
         if not phone_verification_service.is_enabled():
             limitations.append(
                 "Phone ownership is not verified: nothing confirms the applicant actually controls the "
                 "submitted phone number (OTP verification is not enabled on this deployment)."
+            )
+        if photo_submitted:
+            limitations.append(
+                "Photo matching only checks against photos previously submitted to FraudSense itself (borrower "
+                "verification and deep search share the same photo history) -- it does NOT search the wider "
+                "internet and does NOT perform facial recognition or identity matching, only whether the same "
+                "image file was seen before."
             )
         limitations.extend([
             "No mobile-money wallet name-match: the claimed name is not confirmed against the MTN MoMo / "

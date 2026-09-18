@@ -423,6 +423,7 @@ export interface ScamReport {
   phone_number: string;
   category: string;
   description: string;
+  message_text?: string | null;
   reporter_email?: string;
   evidence_urls?: string[] | null;
   evidence_description?: string | null;

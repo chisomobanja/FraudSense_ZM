@@ -244,8 +244,17 @@ export function createLeadsApi(api: AxiosInstance) {
   return {
     investigate: (inputType: string, inputValue: string) =>
       api.post("/leads/investigate", null, { params: { input_type: inputType, input_value: inputValue } }),
-    verifyBorrower: (data: Record<string, unknown>) =>
-      api.post("/leads/borrower-verification", data),
+    verifyBorrower: (data: Record<string, unknown>) => {
+      const fd = new FormData();
+      for (const [key, value] of Object.entries(data)) {
+        if (value instanceof File) {
+          fd.append(key, value);
+        } else if (value !== undefined && value !== null) {
+          fd.append(key, String(value));
+        }
+      }
+      return api.post("/leads/borrower-verification", fd, { headers: { "Content-Type": "multipart/form-data" } });
+    },
     deepSearch: (data: { full_name: string; phone: string; photo?: File }) => {
       const fd = new FormData();
       fd.append("full_name", data.full_name);

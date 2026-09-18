@@ -145,6 +145,7 @@ async def submit_report(
         phone_number=phone,
         category=payload.category,
         description=payload.description,
+        message_text=payload.message_text or None,
         reporter_email=payload.reporter_email,
         evidence_description=payload.evidence_description,
         evidence_urls=[],

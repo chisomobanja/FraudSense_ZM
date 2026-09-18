@@ -10,7 +10,7 @@ import { DeepSearchForm } from "../components/Leads/DeepSearchForm";
 import {
   Search, Globe, Building2, Phone, Mail, User,
   Shield, AlertTriangle, CheckCircle, Info, XCircle,
-  Clock, ArrowRight, ExternalLink, Loader2, ScanSearch,
+  Clock, ArrowRight, ExternalLink, Loader2, ScanSearch, Upload, X,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -108,6 +108,7 @@ export function Leads() {
     monthly_income: "",
   });
   const [phoneIdToken, setPhoneIdToken] = useState<string | null>(null);
+  const [borrowerPhoto, setBorrowerPhoto] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<LeadInvestigation[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -141,6 +142,9 @@ export function Leads() {
       );
       if (phoneIdToken) {
         payload.phone_id_token = phoneIdToken;
+      }
+      if (borrowerPhoto) {
+        payload.photo = borrowerPhoto;
       }
       const res = await leadsApi.verifyBorrower(payload);
       setBorrowerResult(res.data);
@@ -240,6 +244,26 @@ export function Leads() {
                   )}
                 </label>
               ))}
+            </div>
+
+            <div className="flex items-center gap-3 mt-3">
+              <label className="flex items-center gap-2 px-4 py-2.5 bg-elevated text-xs text-text-secondary cursor-pointer hover:text-text-primary transition-colors">
+                <Upload className="w-4 h-4" />
+                {borrowerPhoto ? borrowerPhoto.name : "Attach borrower photo (optional)"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  disabled={loading}
+                  onChange={(e) => setBorrowerPhoto(e.target.files?.[0] || null)}
+                />
+              </label>
+              {borrowerPhoto && !loading && (
+                <button onClick={() => setBorrowerPhoto(null)} className="text-text-muted hover:text-fraud transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <p className="text-xs text-text-muted">Checked against photos from other borrower/deep-search submissions on this platform.</p>
             </div>
 
             <div className="flex items-center gap-3 mt-5">

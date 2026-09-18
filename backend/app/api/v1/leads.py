@@ -22,8 +22,24 @@ from app.services.lead_intelligence_service import lead_intelligence_service
 router = APIRouter(prefix="/leads", tags=["Leads"])
 
 DEEP_SEARCH_UPLOAD_DIR = os.path.join(settings.UPLOADS_DIR, "deep_search")
+BORROWER_VERIFICATION_UPLOAD_DIR = os.path.join(settings.UPLOADS_DIR, "borrower_verification")
 ALLOWED_PHOTO_MIME = {"image/jpeg", "image/png", "image/webp"}
 MAX_PHOTO_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+async def _save_photo_upload(photo: UploadFile, upload_dir: str) -> str:
+    if photo.content_type not in ALLOWED_PHOTO_MIME:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG, or WebP images are allowed.")
+    content = await photo.read()
+    if len(content) > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=400, detail="Photo too large (max 10 MB).")
+    os.makedirs(upload_dir, exist_ok=True)
+    ext = photo.filename.rsplit(".", 1)[-1].lower() if photo.filename and "." in photo.filename else "jpg"
+    filename = f"{uuid.uuid4()}.{ext}"
+    photo_path = os.path.join(upload_dir, filename)
+    async with aiofiles.open(photo_path, "wb") as f:
+        await f.write(content)
+    return photo_path
 
 DEEP_SEARCH_KNOWN_LIMITATIONS = [
     "SpiderFoot results are automated OSINT correlations, not verified facts -- treat every result as a lead "
@@ -57,16 +73,31 @@ async def investigate_lead(
 
 @router.post("/borrower-verification", response_model=Dict[str, Any])
 async def verify_borrower_for_lender(
-    payload: Dict[str, Any],
+    full_name: str = Form(""),
+    phone: str = Form(""),
+    national_id: str = Form(""),
+    email: str = Form(""),
+    employer: str = Form(""),
+    website: str = Form(""),
+    requested_amount: str = Form(""),
+    monthly_income: str = Form(""),
+    phone_id_token: str = Form(""),
+    photo: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    payload = {
+        "full_name": full_name, "phone": phone, "national_id": national_id, "email": email,
+        "employer": employer, "website": website, "requested_amount": requested_amount,
+        "monthly_income": monthly_income, "phone_id_token": phone_id_token,
+    }
     if not any(str(payload.get(k) or "").strip() for k in ("full_name", "phone", "email", "national_id")):
         raise HTTPException(
             status_code=400,
             detail="Provide at least one borrower identity field: full_name, phone, email, or national_id.",
         )
-    return await lead_intelligence_service.verify_borrower(payload, db, current_user.id)
+    photo_path = await _save_photo_upload(photo, BORROWER_VERIFICATION_UPLOAD_DIR) if photo is not None else None
+    return await lead_intelligence_service.verify_borrower(payload, db, current_user.id, photo_path=photo_path)
 
 
 @router.post("/deep-search", status_code=202, response_model=Dict[str, Any])
@@ -90,19 +121,7 @@ async def submit_deep_search(
     if len(phone_digits) < 6:
         raise HTTPException(status_code=400, detail="Provide a valid phone number.")
 
-    photo_path = None
-    if photo is not None:
-        if photo.content_type not in ALLOWED_PHOTO_MIME:
-            raise HTTPException(status_code=400, detail="Only JPEG, PNG, or WebP images are allowed.")
-        content = await photo.read()
-        if len(content) > MAX_PHOTO_BYTES:
-            raise HTTPException(status_code=400, detail="Photo too large (max 10 MB).")
-        os.makedirs(DEEP_SEARCH_UPLOAD_DIR, exist_ok=True)
-        ext = photo.filename.rsplit(".", 1)[-1].lower() if photo.filename and "." in photo.filename else "jpg"
-        filename = f"{uuid.uuid4()}.{ext}"
-        photo_path = os.path.join(DEEP_SEARCH_UPLOAD_DIR, filename)
-        async with aiofiles.open(photo_path, "wb") as f:
-            await f.write(content)
+    photo_path = await _save_photo_upload(photo, DEEP_SEARCH_UPLOAD_DIR) if photo is not None else None
 
     investigation = LeadInvestigation(
         input_type=InputType.DEEP_SEARCH,
