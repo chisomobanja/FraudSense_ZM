@@ -78,7 +78,7 @@ export function Login() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="analyst@fraudsenselabs.org"
+                placeholder="analyst@fraudsenselabs.com"
                 required
                 className="w-full bg-elevated text-text-primary text-sm px-4 py-3 outline-none focus:ring-1 focus:ring-fraud placeholder:text-text-muted font-medium"
               />

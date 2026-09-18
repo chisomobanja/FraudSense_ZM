@@ -101,7 +101,7 @@ export function CommunityApi() {
           <div className="bg-elevated p-5 mb-8">
             <p className="text-text-muted text-xs uppercase tracking-wider font-semibold mb-3">Quick Start</p>
             <pre className="text-sm text-text-secondary overflow-x-auto"><code>{`curl -X GET \\
-  "${BASE || "https://api.fraudsenselabs.org"}/api/v1/community/lookup/+260971234567" \\
+  "${BASE || "https://fraudsenselabs.com"}/api/v1/community/lookup/+260971234567" \\
   -H "X-API-Key: fs_your_api_key_here"
 
 # Response
@@ -155,7 +155,7 @@ export function CommunityApi() {
                     type="email"
                     value={apiForm.email}
                     onChange={(e) => setApiForm({ ...apiForm, email: e.target.value })}
-                    placeholder="you@fraudsenselabs.org"
+                    placeholder="you@example.com"
                     className="w-full bg-surface border border-border px-3 py-2.5 text-text-primary text-sm outline-none focus:border-fraud transition-colors"
                   />
                 </div>

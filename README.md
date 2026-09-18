@@ -81,12 +81,14 @@ On first run, the backend will:
 
 ### Default Credentials
 
+Dev-only, created by `seed_all()` in `backend/app/bootstrap_data.py` when
+`RUN_DEMO_SEED_ON_STARTUP=true`. Production must (and does) run with this
+flag `false` -- these accounts do not exist on the live site.
+
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | admin@fraudsenselabs.org | Admin@1234 |
-| Analyst | analyst@fraudsenselabs.org | Analyst@1234 |
-| Senior Analyst | senior@fraudsenselabs.org | Senior@1234 |
-| Viewer | viewer@fraudsenselabs.org | Viewer@1234 |
+| Super Admin | admin@fraudsense.com | admin123 |
+| Analyst | analyst@fraudsense.com | analyst123 |
 
 ---
 

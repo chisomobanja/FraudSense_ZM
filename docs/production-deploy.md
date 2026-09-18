@@ -34,7 +34,7 @@ cp .env.production.example .env.production
 - `CORS_ORIGINS`
 - `ALLOWED_HOSTS`
 
-For the public launch target, those should point at `https://fraudsenselabs.org` and `https://www.fraudsenselabs.org`.
+For the public launch target, those should point at `https://fraudsenselabs.com` and `https://www.fraudsenselabs.com` (confirmed live; `fraudsenselabs.org` does not currently resolve -- the Caddyfile only routes `.com`).
 
 3. Make sure `trained_models/` contains the production model bundle you want to serve.
 

@@ -76,7 +76,7 @@ async def _resolve_api_key(
         key.usage_reset_at = datetime.utcnow()
 
     if key.usage_today >= key.daily_limit:
-        raise HTTPException(status_code=429, detail="Daily rate limit exceeded. Request a higher research quota at fraudsenselabs.org.")
+        raise HTTPException(status_code=429, detail="Daily rate limit exceeded. Request a higher research quota at fraudsenselabs.com/community/api.")
 
     key.usage_today += 1
     key.total_lookups += 1
