@@ -23,8 +23,11 @@ async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)):
         email=payload.email,
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
-        role=UserRole.ANALYST,
-        tenant_id=payload.tenant_id,
+        # Public self-registration gets the lowest privilege and no tenant. Analyst
+        # rights let a user verify/reject scam reports, resolve alerts and label
+        # training data, so they must be granted by an admin, never self-assigned.
+        role=UserRole.VIEWER,
+        tenant_id=None,
     )
     db.add(user)
     await db.commit()

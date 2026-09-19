@@ -37,8 +37,23 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
-// ── Lookup via background ────────────────────────────────────────────────
-async function doLookup(phone, tabId) {
+// ── Lookup ───────────────────────────────────────────────────────────────
+// Every lookup counts against the key's daily quota (free tier: 100), and hovering
+// over a page full of numbers would burn it in minutes, so cache results briefly.
+const LOOKUP_TTL_MS = 10 * 60 * 1000;
+const lookupCache = new Map();
+
+function normalizePhone(phone) {
+  return String(phone || "").replace(/[\s\-()]/g, "");
+}
+
+async function lookupPhone(rawPhone) {
+  const phone = normalizePhone(rawPhone);
+  if (!phone) return { error: "No phone number provided" };
+
+  const cached = lookupCache.get(phone);
+  if (cached && Date.now() - cached.at < LOOKUP_TTL_MS) return cached.result;
+
   const apiKey = (await chrome.storage.sync.get(STORAGE_KEY))[STORAGE_KEY];
   const headers = { "Content-Type": "application/json" };
   if (apiKey) headers["X-API-Key"] = apiKey;
@@ -46,20 +61,24 @@ async function doLookup(phone, tabId) {
   try {
     const apiBase = await getApiBase();
     const res = await fetch(`${apiBase}/community/lookup/${encodeURIComponent(phone)}`, { headers });
+    const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      chrome.tabs.sendMessage(tabId, {
-        action: "lookupResult",
-        phone,
-        error: err.detail || `HTTP ${res.status}`,
-      });
-      return;
+      // Errors (bad key, quota exhausted) come back as {detail}; without this the UI
+      // rendered "NaN% undefined" and looked like a clean result.
+      const detail = typeof body.detail === "string" ? body.detail : `HTTP ${res.status}`;
+      return { error: detail };
     }
-    const data = await res.json();
-    chrome.tabs.sendMessage(tabId, { action: "lookupResult", phone, data });
+    const result = { data: body };
+    lookupCache.set(phone, { at: Date.now(), result });
+    return result;
   } catch (err) {
-    chrome.tabs.sendMessage(tabId, { action: "lookupResult", phone, error: err.message });
+    return { error: err.message };
   }
+}
+
+async function doLookup(phone, tabId) {
+  const { data, error } = await lookupPhone(phone);
+  chrome.tabs.sendMessage(tabId, { action: "lookupResult", phone, ...(error ? { error } : { data }) });
 }
 
 // ── Listen for messages from popup ───────────────────────────────────────
@@ -105,18 +124,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 async function doLookupFromPopup(phone, sendResponse) {
-  const apiKey = (await chrome.storage.sync.get(STORAGE_KEY))[STORAGE_KEY];
-  const headers = { "Content-Type": "application/json" };
-  if (apiKey) headers["X-API-Key"] = apiKey;
-
-  try {
-    const apiBase = await getApiBase();
-    const res = await fetch(`${apiBase}/community/lookup/${encodeURIComponent(phone)}`, { headers });
-    const data = await res.json();
-    sendResponse(data);
-  } catch (err) {
-    sendResponse({ error: err.message });
-  }
+  const { data, error } = await lookupPhone(phone);
+  sendResponse(error ? { error } : data);
 }
 
 async function submitReport(data, sendResponse) {
@@ -127,7 +136,12 @@ async function submitReport(data, sendResponse) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = typeof result.detail === "string" ? result.detail : `HTTP ${res.status}`;
+      sendResponse({ error: detail });
+      return;
+    }
     sendResponse(result);
   } catch (err) {
     sendResponse({ error: err.message });

@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Tuple
 from collections import Counter
 from sqlalchemy import select, func, extract
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -33,7 +34,7 @@ async def detect_temporal_pattern(
     reasons: List[str] = []
     score = 0.0
 
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
     lookback = now - timedelta(days=LOOKBACK_DAYS)
 
     result = await db.execute(

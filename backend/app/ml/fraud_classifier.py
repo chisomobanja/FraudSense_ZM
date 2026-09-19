@@ -38,6 +38,9 @@ class FraudClassifier:
     def __init__(self):
         self.model: xgb.XGBClassifier = None
         self.decision_threshold: float = 0.5
+        # True only when the threshold was tuned by training and persisted with the
+        # model; an untuned 0.5 default must never drive automated escalation.
+        self.threshold_tuned: bool = False
         self.is_loaded = False
 
     def load(self, path: str = None) -> bool:
@@ -58,8 +61,10 @@ class FraudClassifier:
                 if isinstance(payload, dict) and "model" in payload:
                     self.model = payload["model"]
                     self.decision_threshold = float(payload.get("decision_threshold", 0.5))
+                    self.threshold_tuned = "decision_threshold" in payload
                 else:
                     self.model = payload
+                    self.threshold_tuned = False
                 self.is_loaded = True
                 logger.info("fraud_classifier_loaded", path=load_path, request_id=request_id)
                 return True
@@ -140,8 +145,10 @@ class FraudClassifier:
             "best_validation_f1": best_f1,
         }
 
-        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-        joblib.dump(self.model, MODEL_PATH)
+        # Persist model *and* tuned threshold; dumping the bare model dropped the
+        # threshold on the next load.
+        self.threshold_tuned = True
+        self.save(MODEL_PATH)
         self.is_loaded = True
         logger.info("fraud_classifier_trained", metrics=metrics, request_id=request_id)
         return metrics

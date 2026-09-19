@@ -11,6 +11,7 @@ from typing import List, Tuple
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -51,7 +52,7 @@ async def detect_cross_border_abuse(
     location_city: str | None,
     current_timestamp: datetime | None = None,
 ) -> Tuple[float, List[str]]:
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
     country = _normalize(location_country)
     city = _normalize(location_city)
     reasons: List[str] = []

@@ -3,6 +3,9 @@ from sqlalchemy import select
 from typing import Dict, Any
 from app.models.alert import Alert, AlertType, AlertStatus
 from app.models.technique import FraudTechnique
+from app.models.case import Case, CasePriority, CaseStatus
+from datetime import datetime
+import random
 from app.ml.technique_mapping import technique_for_alert_type, technique_for_gap_detector
 import structlog
 
@@ -107,3 +110,55 @@ async def create_fraud_alert(
     db.add(alert)
     await db.flush()
     return alert
+
+
+async def escalate_alert_to_case(
+    db: AsyncSession,
+    transaction,
+    alert: Alert | None,
+    *,
+    source: str = "flora",
+) -> Case:
+    """Attach a blocked transaction's alert to an open case for the sender account.
+
+    Blocked transactions previously only got a case when Flora replayed the event;
+    live scoring (the path that actually declines money) never opened one, so blocked
+    scams sat in the alert queue with nobody assigned to investigate.
+    """
+    existing = await db.execute(
+        select(Case).where(
+            Case.tenant_id == transaction.tenant_id,
+            Case.subject_account == transaction.sender_account,
+            Case.status.in_([CaseStatus.OPEN, CaseStatus.INVESTIGATING, CaseStatus.ESCALATED]),
+        ).order_by(Case.created_at.desc()).limit(1)
+    )
+    case = existing.scalars().first()
+    if case is None:
+        case = Case(
+            case_number=f"FS-{datetime.utcnow().year}-{random.randint(10000, 99999)}",
+            tenant_id=transaction.tenant_id,
+            title=f"Flora escalation for {transaction.sender_account[:8]}***",
+            description="Flora escalated a high-risk transaction into a case.",
+            status=CaseStatus.OPEN,
+            priority=CasePriority.CRITICAL,
+            subject_account=transaction.sender_account,
+            suspect_accounts=[transaction.sender_account, transaction.receiver_account],
+            tags=["flora", "auto-escalation", source],
+            total_amount_at_risk=transaction.amount,
+            transaction_count=1,
+        )
+        db.add(case)
+        await db.flush()
+    else:
+        case.total_amount_at_risk = float(case.total_amount_at_risk or 0.0) + float(transaction.amount or 0.0)
+        case.transaction_count = int(case.transaction_count or 0) + 1
+        suspects = list(case.suspect_accounts or [])
+        for account in (transaction.sender_account, transaction.receiver_account):
+            if account and account not in suspects:
+                suspects.append(account)
+        case.suspect_accounts = suspects
+    if alert is not None:
+        alert.case_id = case.id
+        alert.status = AlertStatus.ESCALATED
+        db.add(alert)
+    return case

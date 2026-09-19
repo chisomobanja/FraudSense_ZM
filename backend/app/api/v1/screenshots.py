@@ -19,7 +19,7 @@ from sqlalchemy import select, func, desc
 from app.database import get_db
 from app.models.screenshot_sample import ScreenshotSample, ScreenshotStatus
 from app.models.user import User
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_analyst
 from app.config import settings
 from app.services.ocr_extractor import extract_from_image
 from app.services.auto_retrain import maybe_trigger_retrain
@@ -118,7 +118,7 @@ async def list_pending_screenshots(
     limit: int = 50,
     status_filter: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     """List screenshots awaiting annotation or review."""
     q = select(ScreenshotSample).order_by(desc(ScreenshotSample.created_at)).offset(skip).limit(limit)
@@ -153,7 +153,7 @@ async def list_pending_screenshots(
 @router.get("/stats")
 async def screenshot_stats(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     """Return annotation counts and training readiness information."""
     from app.services.auto_retrain import RETRAIN_EVERY_N
@@ -205,7 +205,7 @@ async def screenshot_stats(
 async def get_screenshot(
     screenshot_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     sample = await _get_or_404(db, screenshot_id)
     return {
@@ -243,7 +243,7 @@ async def annotate_screenshot(
     screenshot_id: str,
     payload: dict,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     """
     Save the confirmed transaction fields and fraud label.
@@ -325,7 +325,7 @@ async def reject_screenshot(
     screenshot_id: str,
     payload: dict = {},
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     """Mark a screenshot as unusable (blurry, unreadable, wrong format)."""
     sample = await _get_or_404(db, screenshot_id)

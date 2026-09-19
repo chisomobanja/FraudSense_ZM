@@ -12,6 +12,7 @@ import re
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -52,7 +53,7 @@ async def detect_bulk_sim_fabrication(
     if not sender_account or (not device_fingerprint and not ip_address):
         return 0.0, []
 
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
     lookback = now - timedelta(days=LOOKBACK_DAYS)
 
     clauses = []

@@ -24,6 +24,15 @@ class _ClassifierRouter:
     def is_loaded(self) -> bool:
         return bool(enhanced_classifier.is_loaded or fraud_classifier.is_loaded)
 
+    @property
+    def decision_threshold(self) -> float | None:
+        """Tuned operational threshold of the XGBoost classifier, if it drives the score."""
+        if enhanced_classifier.is_loaded or not fraud_classifier.is_loaded:
+            return None
+        if not getattr(fraud_classifier, "threshold_tuned", False):
+            return None
+        return fraud_classifier.decision_threshold
+
     def predict(self, transaction: Dict[str, Any]) -> tuple:
         if enhanced_classifier.is_loaded:
             features = extract_features(transaction)

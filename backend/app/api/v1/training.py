@@ -20,7 +20,7 @@ from app.schemas.training import (
     UploadTrainingDataResponse, ConfirmTrainingData, ConfirmTrainingResponse,
     TrainingOverview,
 )
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_analyst
 from app.config import settings
 
 router = APIRouter(prefix="/training", tags=["Training"])
@@ -169,7 +169,7 @@ def _parse_value(value: str, col_type: type) -> any:
 async def upload_training_data(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     ext = os.path.splitext(file.filename or "")[-1].lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -254,7 +254,7 @@ async def confirm_training_data(
     payload: ConfirmTrainingData,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_analyst()),
 ):
     result = await db.execute(select(TrainingBatch).where(TrainingBatch.id == batch_id))
     batch = result.scalar_one_or_none()

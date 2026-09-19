@@ -36,6 +36,8 @@ class TransactionScore(BaseModel):
     fraud_reasons: List[str]
     processing_time_ms: int
     recommended_action: str
+    # Final disposition after Flora's hold/block decision (declined / under_review / approved).
+    status: Optional[TransactionStatus] = None
 
 
 class TransactionRead(BaseModel):

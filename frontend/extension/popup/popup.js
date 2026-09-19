@@ -61,8 +61,11 @@ function showResult(data) {
     return;
   }
 
-  const confidence = (data.confidence_score * 100).toFixed(0);
-  const riskClass = `risk-${data.risk_level}`;
+  const confidence = ((Number(data.confidence_score) || 0) * 100).toFixed(0);
+  const knownRisks = ["clean", "low", "medium", "high", "critical"];
+  const riskLevel = knownRisks.includes(data.risk_level) ? data.risk_level : "clean";
+  const riskLabel = riskLevel === "clean" ? "no verified reports" : `${riskLevel} risk`;
+  const riskClass = `risk-${riskLevel}`;
   const categories = (data.categories || [])
     .map((c) => `<span class="cat-tag active">${escapeHtml(c.replace(/_/g, " "))}</span>`)
     .join("");
@@ -71,7 +74,7 @@ function showResult(data) {
     <div class="result-card fade-in">
       <div class="flex items-center justify-between mb-3">
         <p class="text-xs font-bold text-[#888] uppercase tracking-wider">Lookup Result</p>
-        <span class="${riskClass} text-[10px] font-bold uppercase">${data.risk_level}</span>
+        <span class="${riskClass} text-[10px] font-bold uppercase">${escapeHtml(riskLabel)}</span>
       </div>
       <p class="font-mono text-sm text-[#E5E5E5] mb-3">${escapeHtml(data.phone_number)}</p>
       <div class="flex items-center gap-4 mb-3">
@@ -80,11 +83,11 @@ function showResult(data) {
           <p class="text-[9px] text-[#888] uppercase tracking-wider">Confidence</p>
         </div>
         <div class="text-right">
-          <p class="text-lg font-bold text-[#E5E5E5]">${data.report_count}</p>
+          <p class="text-lg font-bold text-[#E5E5E5]">${Number(data.report_count) || 0}</p>
           <p class="text-[9px] text-[#888] uppercase tracking-wider">Reports</p>
         </div>
         <div class="text-right">
-          <p class="text-lg font-bold text-[#22c55e]">${data.verified_count}</p>
+          <p class="text-lg font-bold text-[#22c55e]">${Number(data.verified_count) || 0}</p>
           <p class="text-[9px] text-[#888] uppercase tracking-wider">Verified</p>
         </div>
       </div>
@@ -100,8 +103,11 @@ function showResult(data) {
     </div>
   `;
 
-  document.getElementById("reportThisNumber")?.addEventListener("click", () => {
-    chrome.runtime.sendMessage({
+  document.getElementById("reportThisNumber")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    // Previously fire-and-forget: users were never told whether the report was received.
+    const result = await chrome.runtime.sendMessage({
       action: "submitReport",
       data: {
         phone_number: currentPhone,
@@ -109,10 +115,16 @@ function showResult(data) {
         description: "Reported via FraudSense browser extension",
       },
     });
+    if (result && !result.error) {
+      button.textContent = "Reported - thank you";
+    } else {
+      button.disabled = false;
+      button.textContent = `Failed: ${(result && result.error) || "no response"}`;
+    }
   });
 
   document.getElementById("copyResult")?.addEventListener("click", () => {
-    const text = `FraudSense ZM — ${currentPhone}: ${confidence}% confidence, ${data.risk_level} risk, ${data.report_count} reports`;
+    const text = `FraudSense ZM — ${currentPhone}: ${confidence}% confidence, ${riskLabel}, ${Number(data.report_count) || 0} reports`;
     navigator.clipboard.writeText(text);
   });
 }

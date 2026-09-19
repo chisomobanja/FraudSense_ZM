@@ -17,6 +17,9 @@ from app.schemas.community import (
 )
 from app.core.auth import require_admin, require_analyst
 from app.config import settings
+from app.ml.normalization import canonical_account
+from app.services.community_intelligence import _canonical_forms
+from app.services.entity_resolution import flag_account, clear_account_flag
 
 router = APIRouter(prefix="/community", tags=["Community DB"])
 
@@ -37,7 +40,9 @@ def _hash_key(raw: str) -> str:
 
 
 def _normalize_phone(phone: str) -> str:
-    return phone.strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+    # Store Zambian numbers in one canonical form (0XXXXXXXXX) so that reports,
+    # lookups and transaction screening all agree regardless of how it was typed.
+    return canonical_account(phone.strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", ""))
 
 
 def _compute_confidence(reports: list) -> tuple[float, str]:
@@ -216,7 +221,7 @@ async def lookup_phone(
     phone = _normalize_phone(phone_number)
     result = await db.execute(
         select(ScamReport)
-        .where(ScamReport.phone_number == phone)
+        .where(ScamReport.phone_number.in_(_canonical_forms(phone)))
         .where(ScamReport.status == ReportStatus.VERIFIED)
         .order_by(desc(ScamReport.created_at))
     )
@@ -299,6 +304,22 @@ async def review_report(
     report.review_notes = payload.review_notes
     report.reviewed_by_user_id = current_user.id
     report.reviewed_at = datetime.utcnow()
+
+    # Keep the entity graph in step with the moderation decision so detectors that
+    # read Entity.is_flagged (merchant collusion, case analysis, flagged-account
+    # screening) see verified scam numbers.
+    if payload.status == ReportStatus.VERIFIED:
+        await flag_account(db, report.phone_number, "verified_community_report")
+    else:
+        other_verified = await db.execute(
+            select(func.count(ScamReport.id)).where(
+                ScamReport.id != report.id,
+                ScamReport.status == ReportStatus.VERIFIED,
+                ScamReport.phone_number.in_(_canonical_forms(report.phone_number)),
+            )
+        )
+        if not other_verified.scalar():
+            await clear_account_flag(db, report.phone_number, "verified_community_report")
     await db.commit()
     await db.refresh(report)
     return report

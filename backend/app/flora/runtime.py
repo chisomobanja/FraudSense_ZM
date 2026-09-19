@@ -35,7 +35,7 @@ from app.core.websocket import ws_manager
 from app.flora.agents import evaluate_transaction_signal
 from app.flora.guard import evaluate_precheck
 from app.flora.watchers import evaluate_watchers
-from app.services.alert_service import create_fraud_alert
+from app.services.alert_service import create_fraud_alert, escalate_alert_to_case
 
 logger = structlog.get_logger()
 
@@ -202,7 +202,9 @@ class FloraRuntime:
                     "risk_score": combined_risk,
                     "payload": signal.payload,
                 })
-                action_type_override = prechecked_action
+                # The event carries the enum's string value; the rest of this method
+                # (audit row, broadcast) needs the enum member.
+                action_type_override = FloraActionType(prechecked_action)
             else:
                 action_type_override = None
             action = FloraAction(
@@ -216,6 +218,7 @@ class FloraRuntime:
                 executed_at=datetime.now(timezone.utc) if (action_type_override or decision.action_type) in {FloraActionType.ALLOW, FloraActionType.REVIEW} else None,
             )
             db.add(action)
+            await db.flush()  # assign action.id before it is referenced by the audit row
             db.add(FloraActionAudit(
                 action_id=action.id,
                 actor="flora",
@@ -243,7 +246,8 @@ class FloraRuntime:
             signal.processed_at = datetime.now(timezone.utc)
 
             if tx and action.action_type in {FloraActionType.HOLD, FloraActionType.BLOCK} and not event.get("flora_prechecked"):
-                tx.status = TransactionStatus.UNDER_REVIEW if action.action_type == FloraActionType.HOLD else TransactionStatus.FLAGGED
+                if tx.status != TransactionStatus.DECLINED:  # never soften a decline on replay
+                    tx.status = TransactionStatus.UNDER_REVIEW if action.action_type == FloraActionType.HOLD else TransactionStatus.FLAGGED
                 if tx.fraud_score is not None:
                     alert = await create_fraud_alert(db, tx, {
                         "fraud_score": tx.fraud_score,
@@ -252,34 +256,7 @@ class FloraRuntime:
                         "velocity_score": tx.velocity_score,
                     })
                     if action.action_type == FloraActionType.BLOCK:
-                        existing_case_res = await db.execute(
-                            select(Case).where(
-                                Case.tenant_id == tx.tenant_id,
-                                Case.subject_account == tx.sender_account,
-                                Case.status.in_([CaseStatus.OPEN, CaseStatus.INVESTIGATING, CaseStatus.ESCALATED]),
-                            ).order_by(Case.created_at.desc()).limit(1)
-                        )
-                        case = existing_case_res.scalar_one_or_none()
-                        if not case:
-                            case = Case(
-                                case_number=f"FS-{datetime.utcnow().year}-{random.randint(10000, 99999)}",
-                                tenant_id=tx.tenant_id,
-                                title=f"Flora escalation for {tx.sender_account[:8]}***",
-                                description="Flora escalated a high-risk transaction into a case.",
-                                status=CaseStatus.OPEN,
-                                priority=CasePriority.HIGH if action.action_type == FloraActionType.HOLD else CasePriority.CRITICAL,
-                                subject_account=tx.sender_account,
-                                suspect_accounts=[tx.sender_account, tx.receiver_account],
-                                tags=["flora", "auto-escalation", signal.source],
-                                total_amount_at_risk=tx.amount,
-                                transaction_count=1,
-                            )
-                            db.add(case)
-                            await db.flush()
-                            if alert:
-                                alert.case_id = case.id
-                                alert.status = AlertStatus.ESCALATED
-                                db.add(alert)
+                        await escalate_alert_to_case(db, tx, alert, source=signal.source)
 
             await db.commit()
 

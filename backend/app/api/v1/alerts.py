@@ -5,7 +5,8 @@ from typing import List, Optional
 from datetime import datetime
 from app.database import get_db
 from app.models.alert import Alert, AlertStatus, AlertType
-from app.models.transaction import Transaction
+from app.models.transaction import Transaction, TransactionStatus
+from app.services.entity_resolution import flag_account
 from app.models.user import User
 from app.schemas.alert import AlertRead, AlertResolve
 from app.core.auth import get_current_user, require_analyst, scope_query_to_tenant, ensure_record_tenant_access
@@ -70,12 +71,31 @@ async def resolve_alert(
     alert.resolved_by = current_user.id
     alert.resolved_at = datetime.utcnow()
 
-    if alert.transaction_id and payload.is_fraud_confirmed is not None:
+    # Resolving as fraud / false positive is itself the verdict; don't require the
+    # analyst to also tick a separate flag for the outcome to take effect.
+    fraud_confirmed = payload.is_fraud_confirmed
+    if fraud_confirmed is None:
+        if payload.status == AlertStatus.RESOLVED_FRAUD:
+            fraud_confirmed = True
+        elif payload.status == AlertStatus.RESOLVED_FALSE_POSITIVE:
+            fraud_confirmed = False
+
+    if alert.transaction_id and fraud_confirmed is not None:
         tx_result = await db.execute(select(Transaction).where(Transaction.id == alert.transaction_id))
         tx = tx_result.scalar_one_or_none()
         if tx:
             ensure_record_tenant_access(current_user, tx)
-            tx.is_fraud_confirmed = payload.is_fraud_confirmed
+            tx.is_fraud_confirmed = fraud_confirmed
+            held = {TransactionStatus.UNDER_REVIEW, TransactionStatus.FLAGGED, TransactionStatus.PENDING}
+            if fraud_confirmed:
+                # Close the loop: a confirmed scam must not stay "under review", and the
+                # receiving account (where scam proceeds land; the sender is usually the
+                # victim) is flagged so its next transaction is caught.
+                if tx.status in held:
+                    tx.status = TransactionStatus.DECLINED
+                await flag_account(db, tx.receiver_account, "analyst_confirmed_fraud")
+            elif tx.status in held:
+                tx.status = TransactionStatus.APPROVED
 
     await db.commit()
     await db.refresh(alert)

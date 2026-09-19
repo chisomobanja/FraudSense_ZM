@@ -5,6 +5,8 @@ import inspect
 from app.models.entity import Entity, EntityType, EntityRelationship
 from app.models.transaction import Transaction
 from app.ml.knowledge_graph import knowledge_graph
+from app.ml.normalization import canonical_account
+from app.config import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -149,3 +151,94 @@ async def resolve_osint_entity(
         entity.data_sources = data_sources
     await db.flush()
     return entity
+
+
+async def flag_account(db: AsyncSession, account: str, reason: str) -> Optional[Entity]:
+    """Mark an account entity as flagged (creating it if never seen in traffic).
+
+    Called when fraud is confirmed by an analyst or a community report is verified,
+    so later transactions touching the account are caught by `check_flagged_accounts`
+    and the merchant-collusion / case-analysis detectors, which read `is_flagged`.
+    """
+    account = canonical_account(account)
+    if not account:
+        return None
+    result = await db.execute(
+        select(Entity).where(
+            and_(Entity.entity_type == EntityType.ACCOUNT, Entity.external_id == account)
+        )
+    )
+    entity = result.scalars().first()
+    if entity is None:
+        entity = Entity(
+            entity_type=EntityType.ACCOUNT,
+            external_id=account,
+            attributes={},
+            transaction_count=0,
+            total_volume=0.0,
+        )
+        db.add(entity)
+    entity.is_flagged = True
+    entity.risk_score = max(float(entity.risk_score or 0.0), 0.9)
+    attributes = dict(entity.attributes or {})
+    reasons = list(attributes.get("flag_reasons", []))
+    if reason not in reasons:
+        reasons.append(reason)
+    attributes["flag_reasons"] = reasons
+    entity.attributes = attributes
+    await db.flush()
+    return entity
+
+
+async def clear_account_flag(db: AsyncSession, account: str, reason: str) -> None:
+    """Withdraw one flag reason; the account stays flagged if other reasons remain."""
+    account = canonical_account(account)
+    if not account:
+        return
+    result = await db.execute(
+        select(Entity).where(
+            and_(Entity.entity_type == EntityType.ACCOUNT, Entity.external_id == account)
+        )
+    )
+    entity = result.scalars().first()
+    if entity is None or not entity.is_flagged:
+        return
+    attributes = dict(entity.attributes or {})
+    reasons = [r for r in attributes.get("flag_reasons", []) if r != reason]
+    attributes["flag_reasons"] = reasons
+    entity.attributes = attributes
+    if not reasons:
+        entity.is_flagged = False
+        entity.risk_score = 0.0
+    await db.flush()
+
+
+async def check_flagged_accounts(
+    db: AsyncSession, sender_account: str, receiver_account: str
+) -> dict:
+    """Score-adjustment flags for accounts previously confirmed as fraudulent."""
+    accounts = {
+        "Sender": canonical_account(sender_account),
+        "Receiver": canonical_account(receiver_account),
+    }
+    result = await db.execute(
+        select(Entity).where(
+            Entity.entity_type == EntityType.ACCOUNT,
+            Entity.is_flagged == True,  # noqa: E712
+            Entity.external_id.in_([a for a in accounts.values() if a]),
+        )
+    )
+    flagged = {e.external_id: e for e in result.scalars().all()}
+    reasons = [
+        f"{role} {account} is a previously confirmed fraud account"
+        for role, account in accounts.items()
+        if account and account in flagged
+    ]
+    if not reasons:
+        return {"is_flagged": False, "boost": 0.0, "reasons": []}
+    return {
+        "is_flagged": True,
+        "boost": settings.FLAGGED_ACCOUNT_BOOST,
+        "floor": settings.FLAGGED_ACCOUNT_FLOOR,
+        "reasons": reasons,
+    }

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from app.models.community import ScamReport, ReportStatus
 from app.config import settings
+from app.ml.normalization import canonical_account
 import structlog
 import re
 
@@ -25,17 +26,19 @@ CATEGORY_LABELS = {
 
 
 def _canonical_forms(number: str) -> List[str]:
-    """Return both local (0XXXXXXXXX) and international (+260XXXXXXXXX) forms."""
-    n = re.sub(r"[\s\-()]", "", number)
-    if n.startswith("+260") and len(n) == 13:
-        return [n, "0" + n[4:]]
-    if n.startswith("260") and len(n) == 12:
-        return ["+" + n, "0" + n[3:]]
-    if n.startswith("0") and len(n) == 10:
-        return [n, "+260" + n[1:]]
-    if len(n) == 9 and re.match(r"^\d{9}$", n):
-        return ["0" + n, "+260" + n]
-    return [n]
+    """Return every form a Zambian number may be stored/queried in.
+
+    Reports were historically stored exactly as typed, so a report for "+260971234567"
+    must match a lookup for "0971234567" and vice versa. Non-Zambian numbers and other
+    identifiers are returned as-is.
+    """
+    raw = str(number or "").strip()
+    compact = re.sub(r"[\s\-().]", "", raw)
+    local = canonical_account(compact)
+    if re.fullmatch(r"0\d{9}", local):
+        core = local[1:]
+        return [local, f"+260{core}", f"260{core}", core]
+    return list(dict.fromkeys(f for f in (raw, compact) if f))
 
 
 async def check_community_reports(

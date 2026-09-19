@@ -74,14 +74,18 @@ def resolve_tenant_id_for_write(current_user: User, requested_tenant_id: str | N
 
 
 def scope_query_to_tenant(query: Select, model, current_user: User) -> Select:
-    tenant_id = get_actor_tenant_id(current_user)
-    if tenant_id is not None and hasattr(model, "tenant_id"):
-        return query.where(model.tenant_id == tenant_id)
-    return query
+    if is_global_super_admin(current_user) or not hasattr(model, "tenant_id"):
+        return query
+    # Tenant users see their tenant; users with no tenant only see unassigned (NULL)
+    # records instead of every tenant's data.
+    if current_user.tenant_id is None:
+        return query.where(model.tenant_id.is_(None))
+    return query.where(model.tenant_id == current_user.tenant_id)
 
 
 def ensure_record_tenant_access(current_user: User, record) -> None:
-    tenant_id = get_actor_tenant_id(current_user)
+    if is_global_super_admin(current_user):
+        return
     record_tenant_id = getattr(record, "tenant_id", None)
-    if tenant_id is not None and record_tenant_id != tenant_id:
+    if record_tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")

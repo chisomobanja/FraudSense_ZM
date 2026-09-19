@@ -9,8 +9,10 @@ from app.models.transaction import Transaction, TransactionStatus, RiskLevel
 from app.models.user import User
 from app.schemas.transaction import TransactionCreate, TransactionRead, TransactionScore, BatchScoreRequest, BatchScoreResponse
 from app.services.fraud_scoring import score_transaction
-from app.services.alert_service import create_fraud_alert
-from app.services.entity_resolution import resolve_transaction_entities
+from app.services.alert_service import create_fraud_alert, escalate_alert_to_case
+from app.services.scoring_engine import RiskPolicy
+from app.ml.normalization import canonical_account
+from app.services.entity_resolution import resolve_transaction_entities, check_flagged_accounts
 from app.services.community_intelligence import check_community_reports
 from app.ml.impossible_travel import detect_impossible_travel
 from app.ml.cash_out_detector import detect_cash_out
@@ -167,23 +169,71 @@ async def _build_gap_flags(db: AsyncSession, tx_data: dict) -> dict:
     return gap_flags
 
 
-@router.post("/score", response_model=TransactionScore, status_code=status.HTTP_200_OK)
-async def score_single_transaction(
-    payload: TransactionCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+_RISK_ORDER = {RiskLevel.LOW: 0, RiskLevel.MEDIUM: 1, RiskLevel.HIGH: 2, RiskLevel.CRITICAL: 3}
+_FLORA_MIN_RISK = {"hold": RiskLevel.HIGH, "block": RiskLevel.CRITICAL}
+_FLORA_STATUS = {
+    "block": TransactionStatus.DECLINED,
+    "hold": TransactionStatus.UNDER_REVIEW,
+}
+# Client-supplied timestamps further than this from server time are not trusted.
+MAX_CLOCK_SKEW_SECONDS = 600
+
+
+def _reference_time(raw_timestamp: object) -> datetime:
+    """Time the transaction is evaluated at.
+
+    History detectors look up Transaction.created_at (server insertion time), so a
+    client-supplied timestamp of 0, or one days in the future, would put every
+    lookback window outside the recorded history and silently disable them. Only a
+    timestamp within a small clock-skew allowance is honoured.
+    """
+    server_now = datetime.now(timezone.utc)
+    supplied = _coerce_timestamp(raw_timestamp)
+    if supplied is None or abs((supplied - server_now).total_seconds()) > MAX_CLOCK_SKEW_SECONDS:
+        return server_now
+    return supplied
+
+
+def _merge_intel_flags(*flag_sets: dict) -> dict:
+    hits = [f for f in flag_sets if f and f.get("is_flagged")]
+    if not hits:
+        return {"is_flagged": False, "boost": 0.0, "reasons": []}
+    merged = {
+        "is_flagged": True,
+        "boost": max(float(f.get("boost", 0.0)) for f in hits),
+        "floor": max(float(f.get("floor", 0.0)) for f in hits),
+        "reasons": list(dict.fromkeys(r for f in hits for r in f.get("reasons", []))),
+    }
+    categories = [c for f in hits for c in f.get("categories", [])]
+    if categories:
+        merged["categories"] = list(dict.fromkeys(categories))
+    merged["report_count"] = sum(int(f.get("report_count", 0)) for f in hits)
+    return merged
+
+
+async def _screen_and_score(db: AsyncSession, current_user: User, payload: TransactionCreate):
+    """Run the full detection pipeline for one transaction (no persistence)."""
     tx_data = payload.model_dump()
     tx_data["tenant_id"] = resolve_tenant_id_for_write(current_user, tx_data.get("tenant_id"))
 
-    # Check sender/receiver against verified community scam reports before ML scoring.
-    community_flags = await check_community_reports(
-        db,
-        sender_account=tx_data.get("sender_account", ""),
-        receiver_account=tx_data.get("receiver_account", ""),
-    )
-    tx_data["_community_flags"] = community_flags
+    # One canonical key per account: velocity windows, graph nodes, history lookups and
+    # entity resolution all key on it, so "+260971234567" and "0971234567" must not be
+    # treated as different accounts.
+    tx_data["sender_account"] = canonical_account(tx_data.get("sender_account"))
+    tx_data["receiver_account"] = canonical_account(tx_data.get("receiver_account"))
 
+    reference_time = _reference_time(tx_data.get("timestamp"))
+    tx_data["timestamp"] = reference_time.timestamp()
+
+    # Known-bad accounts: verified community reports and analyst-confirmed fraud.
+    tx_data["_community_flags"] = _merge_intel_flags(
+        await check_community_reports(
+            db,
+            sender_account=tx_data["sender_account"],
+            receiver_account=tx_data["receiver_account"],
+        ),
+        await check_flagged_accounts(db, tx_data["sender_account"], tx_data["receiver_account"]),
+    )
     tx_data["_gap_flags"] = await _build_gap_flags(db, tx_data)
 
     ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
@@ -195,11 +245,13 @@ async def score_single_transaction(
             detail=str(exc),
         ) from exc
     scoring["gap_flags"] = tx_data.get("_gap_flags", {})
+
     flora_precheck = await evaluate_precheck(db, {
         "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
         "source": "transaction",
         "event_type": "transaction_precheck",
         "correlation_id": ab_tx_id,
+        "timestamp": tx_data["timestamp"],
         "payload": {
             **tx_data,
             "transaction_id": ab_tx_id,
@@ -207,7 +259,37 @@ async def score_single_transaction(
         },
         "risk_score": scoring["fraud_score"],
     })
+    return tx_data, scoring, flora_precheck, ab_tx_id
 
+
+def _apply_flora_decision(scoring: dict, flora_precheck) -> TransactionStatus:
+    """Fold Flora's hold/block decision into the result returned to the caller.
+
+    Flora watchers (velocity, community, graph) can hold or block a transaction the
+    ML ensemble rates LOW. The persisted status used to reflect that while the API
+    response still said "APPROVE - Low risk", and callers act on the response.
+    """
+    action = flora_precheck.decision.action_type.value
+    floor = _FLORA_MIN_RISK.get(action)
+    if floor is not None:
+        if _RISK_ORDER[floor] > _RISK_ORDER[scoring["risk_level"]]:
+            scoring["risk_level"] = floor
+        scoring["fraud_score"] = round(max(scoring["fraud_score"], float(flora_precheck.combined_risk)), 4)
+        reasons = [r for r in scoring["fraud_reasons"] if r != "No specific flags detected"]
+        for watcher in flora_precheck.watchers:
+            for reason in watcher.reasons:
+                if reason not in reasons:
+                    reasons.append(reason)
+        if not reasons:
+            reasons.append(flora_precheck.decision.reason)
+        scoring["fraud_reasons"] = reasons
+    scoring["recommended_action"] = RiskPolicy.from_settings().recommended_action(scoring["risk_level"])
+    return _FLORA_STATUS.get(action, TransactionStatus.APPROVED)
+
+
+async def _persist_scored_transaction(
+    db: AsyncSession, tx_data: dict, scoring: dict, tx_status: TransactionStatus, flora_precheck
+):
     transaction = Transaction(
         **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},
         fraud_score=scoring["fraud_score"],
@@ -217,13 +299,7 @@ async def score_single_transaction(
         fraud_reasons=scoring["fraud_reasons"],
         model_version=scoring["model_version"],
         processing_time_ms=scoring["processing_time_ms"],
-        status=(
-            TransactionStatus.DECLINED
-            if flora_precheck.decision.action_type.value == "block"
-            else TransactionStatus.UNDER_REVIEW
-            if flora_precheck.decision.action_type.value == "hold"
-            else TransactionStatus.APPROVED
-        ),
+        status=tx_status,
     )
     db.add(transaction)
     await db.flush()
@@ -231,9 +307,57 @@ async def score_single_transaction(
     await resolve_transaction_entities(db, transaction)
 
     alert = None
-    if flora_precheck.decision.action_type.value in {"hold", "block"} or scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
+    action = flora_precheck.decision.action_type.value
+    if action in {"hold", "block"} or scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
         alert = await create_fraud_alert(db, transaction, scoring)
+        if tx_status == TransactionStatus.DECLINED:
+            await escalate_alert_to_case(db, transaction, alert, source="transaction_precheck")
+    return transaction, alert
 
+
+def _score_response(transaction: Transaction, scoring: dict, tx_status: TransactionStatus) -> TransactionScore:
+    return TransactionScore(
+        transaction_id=transaction.id,
+        fraud_score=scoring["fraud_score"],
+        anomaly_score=scoring["anomaly_score"],
+        velocity_score=scoring["velocity_score"],
+        risk_level=scoring["risk_level"],
+        fraud_reasons=scoring["fraud_reasons"],
+        processing_time_ms=scoring["processing_time_ms"],
+        recommended_action=scoring["recommended_action"],
+        status=tx_status,
+    )
+
+
+def _flora_event(transaction: Transaction, scoring: dict, flora_precheck) -> dict:
+    return {
+        "flora_prechecked": True,
+        "prechecked_action": flora_precheck.decision.action_type.value,
+        "tenant_id": transaction.tenant_id,
+        "source": "transaction",
+        "event_type": "transaction_scored",
+        "correlation_id": transaction.external_id or transaction.id,
+        "payload": {
+            "transaction_id": transaction.id,
+            "amount": transaction.amount,
+            "currency": transaction.currency,
+            "sender_account": transaction.sender_account,
+            "receiver_account": transaction.receiver_account,
+            "risk_level": scoring["risk_level"].value,
+        },
+        "risk_score": scoring["fraud_score"],
+    }
+
+
+@router.post("/score", response_model=TransactionScore, status_code=status.HTTP_200_OK)
+async def score_single_transaction(
+    payload: TransactionCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    tx_data, scoring, flora_precheck, _ = await _screen_and_score(db, current_user, payload)
+    tx_status = _apply_flora_decision(scoring, flora_precheck)
+    transaction, alert = await _persist_scored_transaction(db, tx_data, scoring, tx_status, flora_precheck)
     await db.commit()
 
     await ws_manager.broadcast({
@@ -260,34 +384,9 @@ async def score_single_transaction(
             ],
         },
     }, room="flora")
-    await flora_runtime.publish({
-        "flora_prechecked": True,
-        "prechecked_action": flora_precheck.decision.action_type.value,
-        "tenant_id": transaction.tenant_id,
-        "source": "transaction",
-        "event_type": "transaction_scored",
-        "correlation_id": transaction.external_id or transaction.id,
-        "payload": {
-            "transaction_id": transaction.id,
-            "amount": transaction.amount,
-            "currency": transaction.currency,
-            "sender_account": transaction.sender_account,
-            "receiver_account": transaction.receiver_account,
-            "risk_level": scoring["risk_level"].value,
-        },
-        "risk_score": scoring["fraud_score"],
-    })
+    await flora_runtime.publish(_flora_event(transaction, scoring, flora_precheck))
 
-    return TransactionScore(
-        transaction_id=transaction.id,
-        fraud_score=scoring["fraud_score"],
-        anomaly_score=scoring["anomaly_score"],
-        velocity_score=scoring["velocity_score"],
-        risk_level=scoring["risk_level"],
-        fraud_reasons=scoring["fraud_reasons"],
-        processing_time_ms=scoring["processing_time_ms"],
-        recommended_action=scoring["recommended_action"],
-    )
+    return _score_response(transaction, scoring, tx_status)
 
 
 @router.post("/batch", response_model=BatchScoreResponse)
@@ -299,95 +398,21 @@ async def batch_score(
     start = time.time()
     results = []
     high_risk_count = 0
+    flora_events = []
 
     for tx_create in payload.transactions:
-        tx_data = tx_create.model_dump()
-        tx_data["tenant_id"] = resolve_tenant_id_for_write(current_user, tx_data.get("tenant_id"))
-        community_flags = await check_community_reports(
-            db,
-            sender_account=tx_data.get("sender_account", ""),
-            receiver_account=tx_data.get("receiver_account", ""),
-        )
-        tx_data["_community_flags"] = community_flags
-
-        tx_data["_gap_flags"] = await _build_gap_flags(db, tx_data)
-
-        ab_tx_id = tx_data.get("external_id") or f"tx_{abs(hash(str(tx_data))) % 10**8}"
-        try:
-            scoring = await score_transaction(tx_data, transaction_id=ab_tx_id)
-        except RuntimeError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=str(exc),
-            ) from exc
-        scoring["gap_flags"] = tx_data.get("_gap_flags", {})
-        flora_precheck = await evaluate_precheck(db, {
-            "tenant_id": tx_data.get("tenant_id") or getattr(current_user, "tenant_id", None),
-            "source": "transaction",
-            "event_type": "transaction_precheck",
-            "correlation_id": ab_tx_id,
-            "payload": {
-                **tx_data,
-                "transaction_id": ab_tx_id,
-                "risk_level": scoring["risk_level"].value if hasattr(scoring["risk_level"], "value") else str(scoring["risk_level"]),
-            },
-            "risk_score": scoring["fraud_score"],
-        })
-
-        transaction = Transaction(
-            **{k: v for k, v in tx_data.items() if hasattr(Transaction, k)},
-            fraud_score=scoring["fraud_score"],
-            anomaly_score=scoring["anomaly_score"],
-            velocity_score=scoring["velocity_score"],
-            risk_level=scoring["risk_level"],
-            fraud_reasons=scoring["fraud_reasons"],
-            model_version=scoring["model_version"],
-            processing_time_ms=scoring["processing_time_ms"],
-            status=(
-                TransactionStatus.DECLINED
-                if flora_precheck.decision.action_type.value == "block"
-                else TransactionStatus.UNDER_REVIEW
-                if flora_precheck.decision.action_type.value == "hold"
-                else TransactionStatus.APPROVED
-            ),
-        )
-        db.add(transaction)
-        await db.flush()
-
-        if flora_precheck.decision.action_type.value in {"hold", "block"} or scoring["risk_level"] in (RiskLevel.HIGH, RiskLevel.CRITICAL):
+        tx_data, scoring, flora_precheck, _ = await _screen_and_score(db, current_user, tx_create)
+        tx_status = _apply_flora_decision(scoring, flora_precheck)
+        transaction, alert = await _persist_scored_transaction(db, tx_data, scoring, tx_status, flora_precheck)
+        if alert is not None:
             high_risk_count += 1
-            await create_fraud_alert(db, transaction, scoring)
-
-        results.append(TransactionScore(
-            transaction_id=transaction.id,
-            fraud_score=scoring["fraud_score"],
-            anomaly_score=scoring["anomaly_score"],
-            velocity_score=scoring["velocity_score"],
-            risk_level=scoring["risk_level"],
-            fraud_reasons=scoring["fraud_reasons"],
-            processing_time_ms=scoring["processing_time_ms"],
-            recommended_action=scoring["recommended_action"],
-        ))
-
-        await flora_runtime.publish({
-            "flora_prechecked": True,
-            "prechecked_action": flora_precheck.decision.action_type.value,
-            "tenant_id": transaction.tenant_id,
-            "source": "transaction",
-            "event_type": "transaction_scored",
-            "correlation_id": transaction.external_id or transaction.id,
-            "payload": {
-                "transaction_id": transaction.id,
-                "amount": transaction.amount,
-                "currency": transaction.currency,
-                "sender_account": transaction.sender_account,
-                "receiver_account": transaction.receiver_account,
-                "risk_level": scoring["risk_level"].value,
-            },
-            "risk_score": scoring["fraud_score"],
-        })
+        results.append(_score_response(transaction, scoring, tx_status))
+        flora_events.append(_flora_event(transaction, scoring, flora_precheck))
 
     await db.commit()
+    # Publish only after commit so Flora's worker can see the persisted rows.
+    for event in flora_events:
+        await flora_runtime.publish(event)
     total_ms = int((time.time() - start) * 1000)
 
     return BatchScoreResponse(

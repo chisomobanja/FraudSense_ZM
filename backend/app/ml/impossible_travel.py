@@ -12,6 +12,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Tuple
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -41,7 +42,7 @@ async def detect_impossible_travel(
     if not current_lat or not current_lng:
         return 0.0, []
 
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
 
     lookback_start = now - timedelta(hours=LOOKBACK_HOURS)
     result = await db.execute(
@@ -68,9 +69,9 @@ async def detect_impossible_travel(
     if distance < 5.0:
         return 0.0, []
 
-    time_delta_hours = abs((now - prev_tx.created_at).total_seconds()) / 3600.0
-    if time_delta_hours < 0.01:
-        return 0.0, []
+    # Two far-apart transactions seconds apart are the strongest signal of a
+    # cloned session, so floor the interval instead of skipping the check.
+    time_delta_hours = max(abs((now - prev_tx.created_at).total_seconds()) / 3600.0, 0.01)
 
     speed = distance / time_delta_hours
     if speed <= MAX_TRAVEL_SPEED_KMH:

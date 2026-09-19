@@ -184,3 +184,69 @@ async def test_scoring_service_allows_loaded_classifier_wrapper_in_strict_mode(m
     assert graph_scorer.added_transactions == [
         ("0977123456", "0966789012", 100.0, "tx-1")
     ]
+
+
+class TunedClassifier:
+    is_loaded = True
+    decision_threshold = 0.99
+
+    def __init__(self, score):
+        self._score = score
+
+    def predict(self, transaction):
+        return self._score, ["Classifier signal"]
+
+
+def _quiet_service(classifier):
+    class Quiet:
+        rules = [{"name": "rule"}]
+
+        async def check(self, account, amount, timestamp):
+            return 0.0, []
+
+    class QuietGraph(StubGraphScorer):
+        def score_account(self, account):
+            return 0.0, []
+
+    class QuietAnomaly:
+        is_loaded = True
+
+        def predict(self, features):
+            return 0.0
+
+    class QuietBehavioral:
+        is_loaded = True
+
+        def score(self, features):
+            return 0.0
+
+    return FraudScoringService(FraudScoringDependencies(
+        feature_extractor=lambda t: t, classifier=classifier, anomaly_detector=QuietAnomaly(),
+        behavioral_model=QuietBehavioral(), velocity_checker=Quiet(), graph_scorer=QuietGraph(),
+    ))
+
+
+@pytest.mark.asyncio
+async def test_classifier_hit_at_tuned_threshold_escalates_to_high():
+    tx = {"id": "t", "amount": 900, "sender_account": "0977123456", "receiver_account": "0966789012"}
+    flagged = await _quiet_service(TunedClassifier(0.995)).score_transaction(tx)
+    # 0.35 * 0.995 alone would have been LOW, i.e. approved.
+    assert flagged["risk_level"] == RiskLevel.HIGH
+    assert any("tuned operational threshold" in r for r in flagged["fraud_reasons"])
+
+    below = await _quiet_service(TunedClassifier(0.9)).score_transaction(tx)
+    assert below["risk_level"] != RiskLevel.HIGH
+
+
+@pytest.mark.asyncio
+async def test_impossible_travel_alone_holds_the_transaction():
+    from app.config import settings as cfg
+    tx = {
+        "id": "t", "amount": 900, "sender_account": "0977123456", "receiver_account": "0966789012",
+        "_gap_flags": {"impossible_travel": {
+            "score": 1.0, "reasons": ["Impossible travel: 289km in 0.1h"],
+            "boost": cfg.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST, "floor": cfg.GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR,
+        }},
+    }
+    result = await _quiet_service(TunedClassifier(0.0)).score_transaction(tx)
+    assert result["risk_level"] == RiskLevel.HIGH

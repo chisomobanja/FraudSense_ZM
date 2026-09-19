@@ -32,7 +32,8 @@ async def evaluate_watchers(db: AsyncSession, event: Dict[str, Any]) -> List[Flo
         timestamp = datetime.now(timezone.utc).timestamp()
 
     if sender:
-        v_score, v_reasons = await velocity_engine.check(sender, amount, float(timestamp))
+        # Read-only: the scoring engine already recorded this transaction.
+        v_score, v_reasons = await velocity_engine.check(sender, amount, float(timestamp), record=False)
         if v_score > 0:
             results.append(FloraWatcherResult(
                 name="velocity_watcher",

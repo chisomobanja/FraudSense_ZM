@@ -10,6 +10,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Tuple
 from sqlalchemy import select, func, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 from app.models.entity import Entity, EntityRelationship, EntityType
 from app.models.alert import Alert, AlertStatus
@@ -47,7 +48,8 @@ async def detect_merchant_collusion(
             ),
         )
     )
-    merchant_entity = entity_result.scalar_one_or_none()
+    # sender and receiver can both be merchants; scalar_one_or_none() would raise.
+    merchant_entity = entity_result.scalars().first()
 
     if not merchant_entity:
         if is_high_risk:
@@ -56,7 +58,7 @@ async def detect_merchant_collusion(
         return score, reasons
 
     entity_id = merchant_entity.id
-    now = datetime.now(timezone.utc)
+    now = naive_utc()
     lookback = now - timedelta(days=LOOKBACK_DAYS)
 
     link_result = await db.execute(
@@ -73,6 +75,7 @@ async def detect_merchant_collusion(
         related_entities.add(rel.target_entity_id)
     related_entities.discard(entity_id)
 
+    flagged_count = 0
     if related_entities:
         flagged_result = await db.execute(
             select(func.count(Entity.id)).where(
@@ -114,7 +117,7 @@ async def detect_merchant_collusion(
             entity=merchant_entity.external_id,
             merchant_category=merchant_category,
             score=round(score, 4),
-            flagged_neighbors=flagged_count if related_entities else 0,
+            flagged_neighbors=flagged_count,
         )
 
     return score, reasons

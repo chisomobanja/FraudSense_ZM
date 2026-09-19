@@ -13,8 +13,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Risk badges */
-.risk-clean { color: #22c55e; }
-.risk-low { color: #22c55e; }
+.risk-clean { color: #888; } /* no verified report != safe */
+.risk-low { color: #f59e0b; }
 .risk-medium { color: #f59e0b; }
 .risk-high { color: #E8192C; }
 .risk-critical { color: #E8192C; font-weight: bold; }

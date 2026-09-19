@@ -11,6 +11,7 @@ from typing import List, Tuple
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -38,7 +39,7 @@ async def detect_sim_swap(
     if not sender_account:
         return 0.0, []
 
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
     lookback_start = now - timedelta(days=LOOKBACK_DAYS)
     recent_baseline_start = now - timedelta(hours=RECENT_BASELINE_HOURS)
 

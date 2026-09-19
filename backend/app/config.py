@@ -84,6 +84,10 @@ class Settings(BaseSettings):
     COMMUNITY_VERIFIED_MATCH_BOOST: float = 0.45
     COMMUNITY_VERIFIED_MATCH_FLOOR: float = 0.76
 
+    # Accounts an analyst confirmed as fraudulent (Entity.is_flagged)
+    FLAGGED_ACCOUNT_BOOST: float = 0.40
+    FLAGGED_ACCOUNT_FLOOR: float = 0.76
+
     # Gap detector scores (applied as boost after weighted ensemble)
     GAP_DETECTOR_IMPOSSIBLE_TRAVEL_BOOST: float = 0.35
     GAP_DETECTOR_CASH_OUT_BOOST: float = 0.30
@@ -93,7 +97,9 @@ class Settings(BaseSettings):
     GAP_DETECTOR_BULK_SIM_BOOST: float = 0.25
     GAP_DETECTOR_USSD_BOOST: float = 0.25
     GAP_DETECTOR_CROSS_BORDER_BOOST: float = 0.30
-    GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR: float = 0.0
+    # Physically impossible travel means a cloned/hijacked session: hold for review
+    # (0.35 boost alone only reached MEDIUM, i.e. approve-with-monitoring).
+    GAP_DETECTOR_IMPOSSIBLE_TRAVEL_FLOOR: float = 0.76
     GAP_DETECTOR_CASH_OUT_FLOOR: float = 0.0
     GAP_DETECTOR_MERCHANT_COLLUSION_FLOOR: float = 0.0
     GAP_DETECTOR_TEMPORAL_PATTERN_FLOOR: float = 0.0

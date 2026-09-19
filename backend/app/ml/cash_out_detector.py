@@ -10,6 +10,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Tuple
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.timeutil import naive_utc
 from app.models.transaction import Transaction
 import structlog
 
@@ -31,7 +32,7 @@ async def detect_cash_out(
     reasons: List[str] = []
     score = 0.0
 
-    now = current_timestamp or datetime.now(timezone.utc)
+    now = naive_utc(current_timestamp)
     window_start = now - timedelta(hours=CASH_OUT_WINDOW_HOURS)
 
     if merchant_category == "atm_withdrawal":

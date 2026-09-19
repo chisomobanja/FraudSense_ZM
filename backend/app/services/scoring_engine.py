@@ -157,6 +157,23 @@ class FraudScoringService:
             1.0,
         )
 
+        # A weighted average over seven detectors can never reach the HIGH threshold on
+        # the strength of one detector alone (classifier weight is 0.35), so a
+        # transaction the classifier flags at its tuned operational threshold would
+        # otherwise be approved as MEDIUM. Honour the classifier's own decision.
+        tuned_threshold = getattr(self._dependencies.classifier, "decision_threshold", None)
+        if (
+            tuned_threshold is not None
+            and tuned_threshold >= 0.5
+            and classifier_score >= tuned_threshold
+            and combined_score < self._risk_policy.high_threshold
+        ):
+            combined_score = self._risk_policy.high_threshold
+            classifier_reasons = [
+                f"Classifier exceeded tuned operational threshold ({tuned_threshold:.4f})",
+                *classifier_reasons,
+            ]
+
         community_reasons: List[str] = []
         combined_score = self._apply_community_adjustments(
             combined_score,

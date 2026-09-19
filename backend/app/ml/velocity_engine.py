@@ -27,7 +27,17 @@ class VelocityEngine:
     def __init__(self):
         self.rules = settings.velocity_rules
 
-    async def check(self, account: str, amount: float, timestamp: float) -> Tuple[float, List[str]]:
+    async def check(
+        self, account: str, amount: float, timestamp: float, record: bool = True
+    ) -> Tuple[float, List[str]]:
+        """Evaluate velocity rules for `account`.
+
+        `record=True` registers this transaction in the sliding windows and must be
+        done exactly once per real transaction (by the scoring engine). Anything that
+        merely re-inspects an already-scored transaction (Flora watchers, replays)
+        must pass `record=False`, otherwise each transaction is counted several times
+        and ordinary customers trip the "5 in 2 minutes" block.
+        """
         try:
             r = await get_redis()
         except Exception as exc:
@@ -48,8 +58,9 @@ class VelocityEngine:
 
             try:
                 await r.zremrangebyscore(key, "-inf", cutoff)
-                await r.zadd(key, {f"{timestamp}:{amount}": timestamp})
-                await r.expire(key, window + 60)
+                if record:
+                    await r.zadd(key, {f"{timestamp}:{amount}": timestamp})
+                    await r.expire(key, window + 60)
 
                 count = await r.zcard(key)
                 if count >= rule["max_count"]:

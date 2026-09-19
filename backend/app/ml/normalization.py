@@ -48,3 +48,29 @@ def normalize_transaction(tx: dict[str, Any]) -> dict[str, Any]:
         "payment_method": normalize_category(tx.get("payment_method")),
         "merchant_category": normalize_category(tx.get("merchant_category")),
     }
+
+
+# A bare 9-digit string is only treated as a mobile number when it starts with 7 or 9,
+# so 9-digit bank/merchant IDs are not rewritten.
+_ZM_MSISDN_RE = re.compile(r"^(?:(?:\+?260|0)(\d{9})|([79]\d{8}))$")
+
+
+def canonical_account(account: Any) -> str:
+    """Canonical key for an account identifier.
+
+    Zambian phone numbers (+260971234567, 260971234567, 0971234567, 971234567,
+    "097 123 4567") all collapse to the local 0XXXXXXXXX form. Anything else
+    (foreign MSISDNs, bank/merchant IDs) is only whitespace-stripped.
+
+    Velocity windows, graph nodes, history lookups and entity resolution are all
+    keyed on this string, so without it a scammer evades every per-account
+    control by alternating number formats.
+    """
+    if account is None:
+        return ""
+    text = str(account).strip()
+    compact = re.sub(r"[\s\-().]", "", text)
+    match = _ZM_MSISDN_RE.match(compact)
+    if match:
+        return "0" + (match.group(1) or match.group(2))
+    return text
