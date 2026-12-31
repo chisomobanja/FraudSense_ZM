@@ -14,33 +14,8 @@ Production deploy guidance lives in [docs/production-deploy.md](/home/chisomo/De
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         FraudSense Platform                      │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                   │
-│  ┌──────────────┐   REST/WS    ┌──────────────────────────────┐  │
-│  │   React/TS   │ ──────────▶  │      FastAPI Backend          │  │
-│  │  Frontend    │              │   (Python 3.11 + uvicorn)     │  │
-│  │  Port 3000   │              │         Port 8000             │  │
-│  └──────────────┘              └──────────┬───────────────────┘  │
-│                                           │                       │
-│              ┌────────────────────────────┼────────────────┐      │
-│              │                            │                │      │
-│    ┌─────────▼──────┐     ┌──────────────▼───┐  ┌────────▼───┐  │
-│    │  PostgreSQL 15  │     │   Redis 7         │  │  Kafka 3.4 │  │
-│    │  (Primary DB)   │     │  (Cache/Velocity) │  │  (Streaming│  │
-│    │  Port 5432      │     │   Port 6379       │  │  Port 9092)│  │
-│    └────────────────┘     └──────────────────┘  └────────────┘  │
-│                                                                   │
-│  ML Engine (embedded in backend):                                 │
-│  ┌──────────┐ ┌─────────────┐ ┌──────────────┐ ┌─────────────┐  │
-│  │ XGBoost  │ │  Isolation  │ │  Behavioral  │ │   Graph     │  │
-│  │Classifier│ │   Forest    │ │   Model      │ │  Analyzer   │  │
-│  └──────────┘ └─────────────┘ └──────────────┘ └─────────────┘  │
-│                                                                   │
-└─────────────────────────────────────────────────────────────────┘
-```
+<img width="5752" height="3147" alt="Fraudsense architecture" src="https://github.com/user-attachments/assets/3e2297a8-4b3e-4b8b-838a-40e47bed2998" />
+
 
 ---
 
@@ -316,17 +291,7 @@ locust -f tests/load/locustfile.py --host http://localhost:8000
 
 ---
 
-## Roadmap (Phase 2+)
 
-- [ ] ClickHouse integration for analytics queries
-- [ ] PyTorch GNN (full PyTorch Geometric) for deep fraud ring detection
-- [ ] Mobile money provider API integrations (MTN MOMO, Airtel Money, Zamtel Kwacha)
-- [ ] Bank API integrations (Zanaco, FNB, Stanbic)
-- [ ] PDF report generation
-- [ ] Multi-tenant client portal
-- [ ] Webhook delivery system for real-time client alerts
-- [ ] SOC2 audit logging export
-- [ ] GDPR data erasure endpoints
 
 ---
 
